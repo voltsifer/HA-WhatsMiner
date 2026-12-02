@@ -132,6 +132,8 @@ Download diagnostics from the integration's menu if the issue persists. It inclu
 
 See [SCHEDULING.md](SCHEDULING.md) to pause mining during expensive hours using a GUI-editable Schedule helper and the Suspend/Resume mining buttons. The supplied example uses 07:00-09:00 and 17:00-20:00 daily in the HA local time zone. The blueprint is opt-in and does not operate a circuit breaker.
 
+The same buttons can be called from HA scripts or remotely through the HA REST API. [tools/ha_mining.py](tools/ha_mining.py) provides manual `stop`, `start` and `auto` commands. Manual stop/start disables the configured tariff helper so the next schedule boundary cannot override a manual hold; `auto` returns to the current schedule. See the [remote control instructions](SCHEDULING.md#call-remotely-from-another-computer).
+
 ## Individual chip temperatures
 
 The built-in web profile uses these fixed settings (not editable form fields):

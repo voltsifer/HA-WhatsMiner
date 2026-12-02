@@ -82,6 +82,63 @@ The software stop keeps the controller powered and standby consumption is not
 zero. The firmware's post-stop cooling policy is unchanged. This automation does
 not fully isolate mains power or prevent the hashboards from cooling down.
 
+## Manual control from HA scripts
+
+Press **Suspend mining** or **Resume mining** on the miner device for a direct
+command. Direct button presses do not disable tariff control: the next schedule
+boundary can override them. For a manual hold, first turn off the tariff helper.
+For example, the following sequence can be placed in any HA script. Replace both
+entity IDs with actual IDs from your installation:
+
+```yaml
+sequence:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.whatsminer_tariff_control
+  - action: button.press
+    target:
+      entity_id: button.replace_with_suspend_mining
+```
+
+Use the **Resume mining** button entity in the same sequence for manual start.
+This keeps tariff control off, allowing deliberate manual operation even during
+peak hours. To return to the schedule, turn the tariff helper on; the blueprint
+immediately applies the current peak/off-peak state.
+
+## Call remotely from another computer
+
+[tools/ha_mining.py](tools/ha_mining.py) works with Python 3.10+ and the standard
+library on Windows, Linux or macOS. Download this file separately: HACS installs
+the integration component, not repository tools. The calling computer must be
+able to reach your HA URL. The miner password stays in HA.
+
+Create a HA long-lived access token in your profile under **Security** and make
+it available as the environment variable **HA_WHATSMINER_TOKEN** on that computer.
+The token is not accepted as a command-line argument or included in errors.
+Use your existing trusted network/remote connection; the CLI follows no redirects.
+
+Replace the example helper/button IDs with your actual IDs. On Windows, use
+`py` instead of `python3` if appropriate. Each command is one shell line:
+
+```shell
+python3 ha_mining.py stop --ha-url http://10.3.0.2 --helper input_boolean.whatsminer_tariff_control --button button.replace_with_suspend_mining
+python3 ha_mining.py start --ha-url http://10.3.0.2 --helper input_boolean.whatsminer_tariff_control --button button.replace_with_resume_mining
+python3 ha_mining.py auto --ha-url http://10.3.0.2 --helper input_boolean.whatsminer_tariff_control
+```
+
+`stop` and `start` first disable the tariff helper, then press the specified
+button. `auto` only enables the helper, leaving the decision to the current
+schedule. A manual operation can therefore persist across tariff boundaries until
+you select `auto`. If a manual command fails after the helper was disabled,
+the helper remains off; it is not automatically re-enabled.
+
+The CLI exits nonzero on invalid input, HTTP/transport failure or an invalid
+response. It does not retry and does not claim that a 200 response confirms
+physical sleep or mining. Verify actual power/hash and HA's command diagnostics
+before repeating an unacknowledged request. To call the buttons from another
+language, send authenticated JSON to `POST /api/services/button/press` with
+`entity_id`; use `/api/services/input_boolean/turn_off` first for a manual hold.
+
 ## Rollback
 
 Turn off **WhatsMiner tariff control**, disable/delete its automation, and choose
@@ -95,3 +152,5 @@ without changing miner settings.
 - [Official WhatsMiner API](https://apidoc.whatsminer.com/): `set.miner.service`, `set.fan.poweroff_cool`.
 - [Home Assistant Schedule](https://www.home-assistant.io/integrations/schedule/).
 - [Home Assistant blueprints](https://www.home-assistant.io/docs/blueprint/).
+- [HA REST API](https://developers.home-assistant.io/docs/api/rest/).
+- [HA access tokens](https://developers.home-assistant.io/docs/auth_api/#long-lived-access-token).

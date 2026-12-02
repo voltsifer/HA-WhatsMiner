@@ -3,6 +3,7 @@
 ## 0.6.0
 
 - Add explicit Suspend mining and Resume mining buttons using authenticated API 3.x service stop/start; reuse the enabled power-control credentials.
+- Add a stdlib-only remote HA REST CLI for manual stop/start with tariff hold and an explicit return-to-schedule action.
 - Record accepted/rejected/unknown/not-sent command outcomes without claiming a measured state or retrying ambiguous writes.
 - Add an opt-in peak-hour blueprint with a GUI Schedule helper, manual hold toggle, fresh measured power and hash verification, startup reconciliation and persistent failure notifications.
 - Document the supplied daily 07:00-09:00 / 17:00-20:00 schedule, local time zone, commissioning and rollback.
