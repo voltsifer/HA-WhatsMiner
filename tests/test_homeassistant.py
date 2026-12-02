@@ -119,10 +119,14 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
                 self.assertGreater(self.client.read_snapshot.await_count, reads)
         coordinator.async_set_update_error(APIError(-1))
         await self.hass.async_block_till_done()
-        self.client.set_mining.reset_mock()
-        # HA may skip unavailable entities before invoking their action.
-        await self.hass.services.async_call('button', 'press', {'entity_id': button.entity_id}, blocking=True)
-        self.client.set_mining.assert_not_awaited()
+        self.client.set_mining.reset_mock(side_effect=True)
+        self.client.read_snapshot.side_effect = APIError(-1)
+        resume = next(s for s in self.hass.states.async_all('button') if s.entity_id.endswith('resume_mining'))
+        self.assertNotEqual(resume.state, 'unavailable')
+        # Explicit wake must remain possible when a stopped btminer has no summary.
+        await self.hass.services.async_call('button', 'press', {'entity_id': resume.entity_id}, blocking=True)
+        self.client.set_mining.assert_awaited_once_with(True, 'super', 'secret')
+        self.assertFalse(coordinator.last_update_success)
 
     async def test_number_bounds_command_and_diagnostics(self):
         entry = await self.add_entry(control=True)

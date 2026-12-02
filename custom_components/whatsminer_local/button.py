@@ -28,7 +28,9 @@ class WhatsminerMining(WhatsminerEntity, ButtonEntity):
 
     @property
     def available(self):
-        return bool(self.coordinator.config.get(CONF_CONTROL) and self.coordinator.last_update_success)
+        # A stopped btminer may not return a summary. Keep explicit resume/stop
+        # accessible; the authenticated command still probes the controller first.
+        return bool(self.coordinator.config.get(CONF_CONTROL))
 
     @property
     def extra_state_attributes(self):
@@ -39,7 +41,7 @@ class WhatsminerMining(WhatsminerEntity, ButtonEntity):
         config = coordinator.config
         async with coordinator.command_lock:
             if not self.available:
-                raise HomeAssistantError("Mining control is disabled or the miner is unavailable")
+                raise HomeAssistantError("Mining control is disabled")
             command = {"operation": "start" if self._mining_enabled else "stop",
                        "requested_at": dt_util.utcnow().isoformat(), "status": "sending"}
             coordinator.last_mining_command = command

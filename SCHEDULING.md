@@ -12,6 +12,12 @@ an API acknowledgement, not verified standby. A missing write acknowledgement is
 recorded as `unknown`; it triggers GET-only refresh, never a repeated write.
 Diagnostics include this record without credentials.
 
+Mining buttons remain available when polling fails, because stopped firmware may
+not return a mining summary. Pressing a button still obtains an authentication
+salt from the controller before sending any command. If the controller cannot
+be reached, the outcome is `not_sent`. A button's availability is not a network
+connectivity indicator. This allows explicit resume even without mining telemetry.
+
 ## Set up in Home Assistant
 
 1. Update HA-WhatsMiner to 0.6.0 through HACS and restart HA. Enable power and mining control
