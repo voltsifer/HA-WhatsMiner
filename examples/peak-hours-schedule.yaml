@@ -1,0 +1,39 @@
+# Optional YAML alternative to the GUI Schedule helper.
+# Add under your existing schedule: key, or include this file there.
+whatsminer_peak_hours:
+  name: WhatsMiner peak hours
+  monday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  tuesday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  wednesday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  thursday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  friday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  saturday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"
+  sunday:
+    - from: "07:00:00"
+      to: "09:00:00"
+    - from: "17:00:00"
+      to: "20:00:00"

@@ -6,7 +6,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
     coordinator = hass.data[DOMAIN][entry.entry_id]
     info = coordinator.snapshot.get('info', {})
     return {
-        'integration_version': '0.5.5',
+        'integration_version': '0.6.0',
         'model': info.get('miner', {}).get('type'),
         'firmware': info.get('system', {}).get('fwversion'),
         'api_version': info.get('system', {}).get('api'),
@@ -14,4 +14,5 @@ async def async_get_config_entry_diagnostics(hass, entry):
         'telemetry': coordinator.data,
         'chip_boards': coordinator.chip_boards,
         'last_power_percent_command': coordinator.last_power_percent_command,
+        'last_mining_command': coordinator.last_mining_command,
     }

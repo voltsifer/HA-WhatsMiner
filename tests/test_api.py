@@ -221,6 +221,25 @@ class TestProtocol(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(api.WhatsminerError):
                     await self.client.read_snapshot()
 
+    async def test_mining_service_start_stop_and_strict_input(self):
+        for enabled, operation in ((False, 'stop'), (True, 'start')):
+            await self.client.set_mining(enabled, 'super', 'abcdefg')
+            request = self.requests[-1]
+            self.assertEqual(request['cmd'], 'set.miner.service')
+            self.assertEqual(request['param'], operation)
+            self.assertEqual(request['token'], api.make_token('set.miner.service', 'abcdefg', 'QbVy1Ou3', 2118015))
+        count = len(self.requests)
+        for invalid in (None, 0, 1, 'stop', 'disable'):
+            with self.assertRaises(ValueError):
+                await self.client.set_mining(invalid, 'super', 'abcdefg')
+        self.assertEqual(len(self.requests), count)
+
+    async def test_mining_timeout_is_not_retried(self):
+        self.mode = 'write_timeout'
+        with self.assertRaises(api.CommandTransportError):
+            await self.client.set_mining(False, 'super', 'abcdefg')
+        self.assertEqual(sum(r['cmd'] == 'set.miner.service' for r in self.requests), 1)
+
     async def test_older_settings_command(self):
         self.mode = 'old_setting'
         data = await self.client.read_snapshot()

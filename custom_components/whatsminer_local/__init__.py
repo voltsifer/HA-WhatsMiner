@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from .const import CARD_URL, DOMAIN, LEGACY_WEB_OPTIONS
 from .coordinator import WhatsminerCoordinator
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.BUTTON]
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

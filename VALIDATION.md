@@ -1,4 +1,4 @@
-# HA-WhatsMiner 0.5.5 validation
+# HA-WhatsMiner 0.6.0 validation
 
 Date: October 29, 2026.
 
@@ -72,3 +72,5 @@ Version 0.5.4 adds fake-clock integration tests for hourly WEB reads with contin
 Version 0.5.5 adds three-board atomic JSON snapshot/cache tests and the Grafana suite above. The generated importable dashboard is checked against its JavaScript and Flux sources. No live Grafana or InfluxDB instance is connected in this development environment; actual import, Flux execution and export permissions still require validation on the user installation. The archive begins only when the new snapshot attribute is exported and cannot backfill unsaved history.
 
 Grafana dashboard revision 2 adds a 516-value rendering regression at 2048x400, 1600x720, 660x400 and 1600x1000, including repeated resize without re-running the chart function. It verifies visible temperature values throughout and larger text at normal desktop size. The dashboard selects SVG rendering; the integration version remains 0.5.5. Python code is unchanged by this display-only revision.
+
+Version 0.6.0 adds real TCP-framed mining service start/stop and no-retry tests, HA button lifecycle/reload/read-only/error tests, and tests running the actual peak-hour blueprint in Home Assistant. Blueprint coverage includes startup reconciliation, schedule boundaries, disabled/manual hold, cancellation while verifying, ambiguous acknowledgement without retry, failure notifications, and rejected stale/missing/negative/non-finite/non-watt readings. Physical standby power, fan cooldown and firmware-specific suspend/resume behavior still require commissioning on the actual miner. The supplied tariff schedule is user-provided; no tariff calendar or holiday rules are inferred.

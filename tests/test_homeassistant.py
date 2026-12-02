@@ -72,10 +72,57 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
         entry = await self.add_entry()
         self.assertGreater(len(self.hass.states.async_all('sensor')), 20)
         self.assertEqual(len(self.hass.states.async_all('number')), 0)
+        self.assertEqual(len(self.hass.states.async_all('button')), 0)
+        self.client.set_mining.assert_not_awaited()
         self.assertEqual(len(self.hass.states.async_all('binary_sensor')), 1)
         self.client.set_power.assert_not_awaited()
         self.assertTrue(await self.hass.config_entries.async_unload(entry.entry_id))
         self.assertNotIn(entry.entry_id, self.hass.data[DOMAIN])
+
+    async def test_mining_buttons_explicit_commands_and_no_reload_write(self):
+        entry = await self.add_entry(control=True)
+        buttons = self.hass.states.async_all('button')
+        self.assertEqual(len(buttons), 2)
+        self.client.set_mining.assert_not_awaited()
+        for suffix, enabled in (('suspend_mining', False), ('resume_mining', True)):
+            state = next(s for s in buttons if s.entity_id.endswith(suffix))
+            self.assertNotEqual(state.state, 'unavailable')
+            await self.hass.services.async_call('button', 'press', {'entity_id': state.entity_id}, blocking=True)
+            self.client.set_mining.assert_awaited_with(enabled, 'super', 'secret')
+        self.assertEqual(self.client.set_mining.await_count, 2)
+        coordinator = self.hass.data[DOMAIN][entry.entry_id]
+        self.assertEqual(coordinator.data['hash-realtime'], 101.847)
+        diag = await async_get_config_entry_diagnostics(self.hass, entry)
+        self.assertEqual(diag['last_mining_command']['status'], 'accepted')
+        self.assertNotIn('secret', str(diag))
+        await self.hass.config_entries.async_reload(entry.entry_id)
+        await self.hass.async_block_till_done()
+        self.assertEqual(self.client.set_mining.await_count, 2)
+
+    async def test_mining_failures_and_unavailable_never_guess_sleep(self):
+        from custom_components.whatsminer_local.api import CommandTransportError
+        entry = await self.add_entry(control=True)
+        coordinator = self.hass.data[DOMAIN][entry.entry_id]
+        button = next(s for s in self.hass.states.async_all('button') if s.entity_id.endswith('suspend_mining'))
+        for error, expected in ((APIError(-4), 'rejected'),
+                                (CommandTransportError('authentication', 'No salt'), 'not_sent'),
+                                (CommandTransportError('write', 'Timed out'), 'unknown')):
+            self.client.set_mining.reset_mock(side_effect=True)
+            self.client.set_mining.side_effect = error
+            reads = self.client.read_snapshot.await_count
+            with self.assertRaises(HomeAssistantError):
+                await self.hass.services.async_call('button', 'press', {'entity_id': button.entity_id}, blocking=True)
+            self.client.set_mining.assert_awaited_once_with(False, 'super', 'secret')
+            self.assertEqual(coordinator.last_mining_command['status'], expected)
+            self.assertEqual(coordinator.data['hash-realtime'], 101.847)
+            if expected == 'unknown':
+                self.assertGreater(self.client.read_snapshot.await_count, reads)
+        coordinator.async_set_update_error(APIError(-1))
+        await self.hass.async_block_till_done()
+        self.client.set_mining.reset_mock()
+        # HA may skip unavailable entities before invoking their action.
+        await self.hass.services.async_call('button', 'press', {'entity_id': button.entity_id}, blocking=True)
+        self.client.set_mining.assert_not_awaited()
 
     async def test_number_bounds_command_and_diagnostics(self):
         entry = await self.add_entry(control=True)

@@ -1,6 +1,6 @@
 # HA-WhatsMiner
 
-Local Home Assistant / HAOS integration for WhatsMiner. Version **0.5.5**.
+Local Home Assistant / HAOS integration for WhatsMiner. Version **0.6.0**.
 
 Connect directly to the official API 3.x over TCP port 4433. No MQTT, Node-RED or cloud service is required. All project documentation, default entity names, configuration forms, errors and heatmap labels are in **English**.
 
@@ -14,6 +14,7 @@ Power control and API telemetry are implemented. Individual chip temperatures ca
 - Hash rates, frequencies, effective chip counts, fans, PSU telemetry and error codes.
 - Separate measured power, configured power and effective power limit sensors.
 - Explicit power control in watts with user-defined bounds.
+- Suspend/resume mining buttons and an opt-in peak-hour automation blueprint with measured power/hash verification; see [SCHEDULING.md](SCHEDULING.md).
 - `set.miner.power_percent` control and a local `normal` / `fast` adjustment-mode selector.
 - Chip frequency/voltage raw values, nonce/error/CRC/repeat snapshots, and both x/pct values in map attributes and chip details.
 - Individual chip readings from the LuCI `btminerapi` syslog page, plain text or normalized JSON.
@@ -88,7 +89,7 @@ The percentage refers to **initial stable power after frequency tuning**, not ra
 - `set.miner.power` persists its watt setting on API 3.0.3+. During tuning, that command may take effect only after the next miner start.
 - Reloading the integration resets the local mode selector to the configured default.
 
-Setup, polling, mode selection, bound changes and HA restarts do not issue power commands. Commands are sent only when explicitly setting a number entity. A value already confirmed by telemetry is skipped. A timed-out write is not retried automatically, and an `ok` response does not replace measured telemetry with an optimistic value.
+Setup, polling, mode selection, bound changes and HA restarts do not issue power commands. Commands are sent only when explicitly setting a number entity or pressing a mining button (including an explicitly configured automation). A value already confirmed by telemetry is skipped. A timed-out write is not retried automatically, and an `ok` response does not replace measured telemetry with an optimistic value.
 
 Example action; replace the entity ID with yours:
 
@@ -126,6 +127,10 @@ A transport failure does not establish whether the miner applied a power command
 The action error and `last_command.reported_percent_after_error` show the percentage returned by that refresh when available. `verification` is `matches_request`, `different` or `unavailable`. A matching read-back is an observation, not a fabricated acknowledgement or a guarantee that the setting will remain applied. The API timeout and token algorithm are unchanged.
 
 Download diagnostics from the integration's menu if the issue persists. It includes model, firmware, API version, normalized chip boards and the last percentage command result. Do not send passwords, salt, tokens or an authenticated HAR.
+
+## Peak-hour scheduling
+
+See [SCHEDULING.md](SCHEDULING.md) to pause mining during expensive hours using a GUI-editable Schedule helper and the Suspend/Resume mining buttons. The supplied example uses 07:00-09:00 and 17:00-20:00 daily in the HA local time zone. The blueprint is opt-in and does not operate a circuit breaker.
 
 ## Individual chip temperatures
 

@@ -126,6 +126,12 @@ class WhatsminerClient:
     async def set_power(self, watts: int, account: str, password: str) -> None:
         await self._write("set.miner.power", watts, account, password)
 
+    async def set_mining(self, enabled: bool, account: str, password: str) -> None:
+        """Suspend/resume btminer without changing boot policy or power targets."""
+        if type(enabled) is not bool:
+            raise ValueError("Mining enabled must be a boolean")
+        await self._write("set.miner.service", "start" if enabled else "stop", account, password)
+
     async def set_power_percent(self, percent: int, mode: str, account: str, password: str) -> None:
         if type(percent) is not int or not 0 <= percent <= 100 or mode not in ("normal", "fast"):
             raise ValueError("Invalid power percentage or mode")

@@ -1,0 +1,195 @@
+blueprint:
+  name: HA-WhatsMiner - pause during peak electricity hours
+  description: >-
+    Suspend mining while the selected Schedule helper is on; resume outside it.
+    Requires HA-WhatsMiner 0.6.0 and enabled API power control. Enable the separate
+    control helper only after testing both buttons. When enabled, this automation
+    also reconciles the current schedule on HA startup. Each run sends at most
+    one command, checks fresh power and hash readings, and reports failures in HA.
+    It never switches a circuit breaker or changes power targets or fan settings.
+  domain: automation
+  homeassistant:
+    min_version: 2024.12.0
+  input:
+    peak_schedule:
+      name: Peak electricity hours
+      description: On means expensive hours. Use Home Assistant's local time zone.
+      selector:
+        entity:
+          filter:
+            domain: schedule
+    control_enabled:
+      name: Enable tariff control
+      description: An Input boolean helper. Off cancels waiting and prevents commands.
+      selector:
+        entity:
+          filter:
+            domain: input_boolean
+    suspend_button:
+      name: Suspend mining button
+      selector:
+        entity:
+          filter:
+            domain: button
+            integration: whatsminer_local
+    resume_button:
+      name: Resume mining button
+      selector:
+        entity:
+          filter:
+            domain: button
+            integration: whatsminer_local
+    power_sensor:
+      name: Measured miner power in W
+      description: Prefer the dedicated external meter or smart breaker's power sensor, in watts.
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            device_class: power
+    hash_sensor:
+      name: Current hash rate
+      description: Select HA-WhatsMiner's real-time Hash rate, not its long-term average.
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            integration: whatsminer_local
+    sleep_power_max:
+      name: Maximum measured power in sleep
+      description: Measure standby power first. This threshold must stay below active mining power.
+      default: 150
+      selector:
+        number:
+          min: 1
+          max: 1000
+          step: 1
+          unit_of_measurement: W
+          mode: box
+    stop_timeout:
+      name: Stop verification timeout
+      default: 180
+      selector:
+        number:
+          min: 30
+          max: 900
+          step: 15
+          unit_of_measurement: s
+          mode: box
+    start_timeout:
+      name: Start verification timeout
+      description: Checks that mining has begun, not that tuning has reached full hash rate.
+      default: 900
+      selector:
+        number:
+          min: 60
+          max: 3600
+          step: 15
+          unit_of_measurement: s
+          mode: box
+
+mode: restart
+max_exceeded: silent
+variables:
+  peak_entity: !input peak_schedule
+  enabled_entity: !input control_enabled
+  stop_entity: !input suspend_button
+  start_entity: !input resume_button
+  power_entity: !input power_sensor
+  hash_entity: !input hash_sensor
+  standby_watts: !input sleep_power_max
+  stop_seconds: !input stop_timeout
+  start_seconds: !input start_timeout
+trigger:
+  - platform: state
+    entity_id: !input peak_schedule
+    to: "on"
+  - platform: state
+    entity_id: !input peak_schedule
+    to: "off"
+  - platform: state
+    entity_id: !input control_enabled
+    to: "on"
+  - platform: state
+    entity_id: !input control_enabled
+    to: "off"
+  - platform: homeassistant
+    event: start
+condition: []
+action:
+  # Keep this in actions: mode=restart must cancel an existing run when control turns off.
+  - condition: state
+    entity_id: !input control_enabled
+    state: "on"
+  - wait_template: >-
+      {{ states(peak_entity) in ['on', 'off']
+         and states[stop_entity] is not none and states[start_entity] is not none
+         and states(stop_entity) != 'unavailable' and states(start_entity) != 'unavailable' }}
+    timeout: "00:03:00"
+    continue_on_timeout: true
+  - if:
+      - condition: template
+        value_template: "{{ not wait.completed }}"
+    then:
+      - service: persistent_notification.create
+        data:
+          title: WhatsMiner tariff control unavailable
+          message: "Schedule or mining buttons unavailable. No command was sent. Check the miner and run the automation manually after recovery."
+          notification_id: "{{ 'whatsminer_peak_' ~ this.entity_id }}"
+      - stop: Miner or schedule unavailable
+  - variables:
+      peak_now: "{{ is_state(peak_entity, 'on') }}"
+      issued_at: "{{ as_timestamp(now()) }}"
+      verify_seconds: "{{ stop_seconds if is_state(peak_entity, 'on') else start_seconds }}"
+  - service: button.press
+    target:
+      entity_id: "{{ stop_entity if peak_now else start_entity }}"
+    continue_on_error: true
+  # A timeout may mean that the command was applied. Verify only; never retry it.
+  # Poll HA states so unchanged readings can still be checked via last_reported.
+  - repeat:
+      sequence:
+        - delay: "00:00:15"
+      until:
+        - condition: template
+          value_template: >-
+            {% set p = states(power_entity) | float(none) %}
+            {% set h = states(hash_entity) | float(none) %}
+            {% set fresh = states[power_entity] is not none and states[hash_entity] is not none
+               and as_timestamp(states[power_entity].last_reported, 0) > issued_at | float
+               and as_timestamp(states[hash_entity].last_reported, 0) > issued_at | float %}
+            {% set valid = is_number(states(power_entity)) and is_number(states(hash_entity))
+               and p is not none and h is not none and p >= 0 and h >= 0
+               and state_attr(power_entity, 'unit_of_measurement') == 'W' %}
+            {{ (fresh and valid and ((peak_now and p <= standby_watts | float and h == 0)
+                 or (not peak_now and p > standby_watts | float and h > 0)))
+               or as_timestamp(now()) >= issued_at | float + verify_seconds | float }}
+  - variables:
+      verified: >-
+        {% set p = states(power_entity) | float(none) %}
+        {% set h = states(hash_entity) | float(none) %}
+        {% set fresh = states[power_entity] is not none and states[hash_entity] is not none
+           and as_timestamp(states[power_entity].last_reported, 0) > issued_at | float
+           and as_timestamp(states[hash_entity].last_reported, 0) > issued_at | float %}
+        {{ fresh and is_number(states(power_entity)) and is_number(states(hash_entity))
+           and p is not none and h is not none and p >= 0 and h >= 0
+           and state_attr(power_entity, 'unit_of_measurement') == 'W'
+           and ((peak_now and p <= standby_watts | float and h == 0)
+             or (not peak_now and p > standby_watts | float and h > 0)) }}
+  - choose:
+      - conditions: "{{ verified }}"
+        sequence:
+          - service: persistent_notification.dismiss
+            data:
+              notification_id: "{{ 'whatsminer_peak_' ~ this.entity_id }}"
+    default:
+      - service: persistent_notification.create
+        data:
+          title: WhatsMiner tariff control needs attention
+          message: >-
+            Requested {{ 'suspend' if peak_now else 'resume' }}, but fresh measured power
+            and real-time hash rate did not confirm the requested state within {{ verify_seconds }} seconds.
+            Power: {{ states(power_entity) }} {{ state_attr(power_entity, 'unit_of_measurement') }};
+            hash rate: {{ states(hash_entity) }}. Check the miner before retrying.
+            No command was retried and no breaker was switched.
+          notification_id: "{{ 'whatsminer_peak_' ~ this.entity_id }}"

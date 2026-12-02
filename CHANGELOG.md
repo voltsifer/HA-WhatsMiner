@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Add explicit Suspend mining and Resume mining buttons using authenticated API 3.x service stop/start; reuse the enabled power-control credentials.
+- Record accepted/rejected/unknown/not-sent command outcomes without claiming a measured state or retrying ambiguous writes.
+- Add an opt-in peak-hour blueprint with a GUI Schedule helper, manual hold toggle, fresh measured power and hash verification, startup reconciliation and persistent failure notifications.
+- Document the supplied daily 07:00-09:00 / 17:00-20:00 schedule, local time zone, commissioning and rollback.
+- No automatic power commands are added to integration setup, polling or reload.
+
 ## Grafana dashboard revision 2
 
 - Keep measurements visible in short panel previews and after resizing: use larger inline U/value text when there is room, stacked text in tall cells, and value-first labels in narrow cells. Preserve full chip identity and telemetry in the tooltip.
