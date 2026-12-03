@@ -6,10 +6,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CARD_URL, DOMAIN, LEGACY_WEB_OPTIONS
+from .const import CARD_URL, DOMAIN, LEGACY_WEB_OPTIONS, CONF_CONTROL, SCHEDULE_KEYS
 from .coordinator import WhatsminerCoordinator
+from .schedule import MiningSchedule
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.BUTTON, Platform.SWITCH]
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -35,24 +36,44 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = WhatsminerCoordinator(hass, entry)
     try:
-        await coordinator.async_config_entry_first_refresh()
+        if coordinator.config.get(CONF_CONTROL):
+            # Keep saved control entries loadable while asleep/offline so a
+            # manual or explicitly enabled scheduled resume can reach the API.
+            await coordinator.async_refresh()
+        else:
+            await coordinator.async_config_entry_first_refresh()
     except BaseException:
         if coordinator.web_client is not None:
             await coordinator.web_client.async_close()
         raise
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    coordinator.scheduler = MiningSchedule(coordinator)
+    entry.async_on_unload(coordinator.scheduler.stop)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload))
+    coordinator.scheduler.configure()
     return True
 
 
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    updated = {**entry.data, **entry.options}
+    if coordinator is not None:
+        changed = {key for key in updated.keys() | coordinator.config.keys()
+                   if updated.get(key) != coordinator.config.get(key)}
+        if changed <= SCHEDULE_KEYS:
+            if changed:
+                coordinator.config = updated
+                coordinator.scheduler.configure()
+                coordinator.async_update_listeners()
+            return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         coordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator.scheduler.stop()
         if coordinator.web_client is not None:
             await coordinator.web_client.async_close()
         return True

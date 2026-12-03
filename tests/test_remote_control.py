@@ -64,6 +64,14 @@ class TestRemoteControl(unittest.TestCase):
             cli.control('auto', self.url, 'input_boolean.tariff', token='test-token')
         self.assertEqual(len(self.calls), 1)
 
+    def test_native_schedule_switch_manual_and_auto(self):
+        cli.control('stop', self.url, button='button.suspend', token='test-token',
+                    schedule_switch='switch.automatic_schedule')
+        self.assertEqual(self.calls[0][:2], ('/api/services/switch/turn_off', {'entity_id':'switch.automatic_schedule'}))
+        self.assertEqual(self.calls[1][0], '/api/services/button/press')
+        cli.control('auto', self.url, token='test-token', schedule_switch='switch.automatic_schedule')
+        self.assertEqual(self.calls[-1][:2], ('/api/services/switch/turn_on', {'entity_id':'switch.automatic_schedule'}))
+
     def test_invalid_or_missing_credentials_are_rejected_before_io(self):
         for url, helper, button, token in [(self.url, 'input_boolean.tariff', None, 'test-token'),
                                          (self.url, 'switch.breaker', 'button.suspend', 'test-token'),

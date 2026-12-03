@@ -1,6 +1,6 @@
 # HA-WhatsMiner
 
-Local Home Assistant / HAOS integration for WhatsMiner. Version **0.6.0**.
+Local Home Assistant / HAOS integration for WhatsMiner. Version **0.7.0**.
 
 Connect directly to the official API 3.x over TCP port 4433. No MQTT, Node-RED or cloud service is required. All project documentation, default entity names, configuration forms, errors and heatmap labels are in **English**.
 
@@ -14,7 +14,7 @@ Power control and API telemetry are implemented. Individual chip temperatures ca
 - Hash rates, frequencies, effective chip counts, fans, PSU telemetry and error codes.
 - Separate measured power, configured power and effective power limit sensors.
 - Explicit power control in watts with user-defined bounds.
-- Suspend/resume mining buttons and an opt-in peak-hour automation blueprint with measured power/hash verification; see [SCHEDULING.md](SCHEDULING.md).
+- Suspend/resume mining buttons and an opt-in daily schedule directly in device settings, with two pause windows and an Automatic schedule switch; see [SCHEDULING.md](SCHEDULING.md).
 - `set.miner.power_percent` control and a local `normal` / `fast` adjustment-mode selector.
 - Chip frequency/voltage raw values, nonce/error/CRC/repeat snapshots, and both x/pct values in map attributes and chip details.
 - Individual chip readings from the LuCI `btminerapi` syslog page, plain text or normalized JSON.
@@ -64,7 +64,7 @@ Open **Settings → Devices & services → HA-WhatsMiner → Configure** (the op
 - The **Web username/password** are used for LuCI chip data; HTTPS, port 443, the page path and LuCI login are automatic. Web credentials, certificate verification and the chip-data polling interval are shown in the web form.
 - Updating stored connection credentials does not change the account password on the miner itself. Device account passwords are managed through WhatsminerTool. The API account `super` has its own password: do not assume the web `admin` password matches it.
 - When the host remains unchanged, option changes can be saved while the miner is unreachable. A changed host is still checked to avoid accidentally attaching an existing entry to another miner.
-- Saving options reloads the integration without issuing power commands.
+- Connection/API/web option changes reload the integration. An explicitly enabled daily schedule applies its current time window after reload; schedule-only changes apply in place. With the schedule disabled, option editing does not issue power commands.
 
 ## Power control
 
@@ -89,7 +89,7 @@ The percentage refers to **initial stable power after frequency tuning**, not ra
 - `set.miner.power` persists its watt setting on API 3.0.3+. During tuning, that command may take effect only after the next miner start.
 - Reloading the integration resets the local mode selector to the configured default.
 
-Setup, polling, mode selection, bound changes and HA restarts do not issue power commands. Commands are sent only when explicitly setting a number entity or pressing a mining button (including an explicitly configured automation). A value already confirmed by telemetry is skipped. A timed-out write is not retried automatically, and an `ok` response does not replace measured telemetry with an optimistic value.
+With the daily schedule disabled, setup, polling, mode selection, bound changes and HA restarts do not issue power commands. Commands are sent by explicit number/button actions or the opted-in daily scheduler. Enabling the schedule applies the current local time window, also after HA startup/reload. Manual mining buttons turn the integrated schedule off persistently. A value already confirmed by telemetry is skipped. A timed-out write is not retried automatically, and an `ok` response does not replace measured telemetry with an optimistic value.
 
 Example action; replace the entity ID with yours:
 
@@ -128,11 +128,13 @@ The action error and `last_command.reported_percent_after_error` show the percen
 
 Download diagnostics from the integration's menu if the issue persists. It includes model, firmware, API version, normalized chip boards and the last percentage command result. Do not send passwords, salt, tokens or an authenticated HAR.
 
-## Peak-hour scheduling
+## Daily schedule in device settings
 
-See [SCHEDULING.md](SCHEDULING.md) to pause mining during expensive hours using a GUI-editable Schedule helper and the Suspend/Resume mining buttons. The supplied example uses 07:00-09:00 and 17:00-20:00 daily in the HA local time zone. The blueprint is opt-in and does not operate a circuit breaker.
+Open **Configure**, submit Connection settings, then use **Enable daily schedule** and the four Pause start/end fields on **Power, mining and schedule**. Defaults are 07:00-09:00 and 17:00-20:00 every day in HA's local time zone. The feature is off by default. Saving/enabling applies the current window; HA startup also reconciles it when enabled.
 
-The same buttons can be called from HA scripts or remotely through the HA REST API. [tools/ha_mining.py](tools/ha_mining.py) provides manual `stop`, `start` and `auto` commands. Manual stop/start disables the configured tariff helper so the next schedule boundary cannot override a manual hold; `auto` returns to the current schedule. See the [remote control instructions](SCHEDULING.md#call-remotely-from-another-computer).
+**Suspend mining** and **Resume mining** disable the schedule for persistent manual control. Turn the device's **Automatic schedule** switch on to return to automatic operation. No helpers, blueprints or separate automations are needed. Disable earlier external scheduling automations to prevent conflicts. See [SCHEDULING.md](SCHEDULING.md) for setup, remote calls and rollback.
+
+The same controls can be called from HA scripts or REST. [tools/ha_mining.py](tools/ha_mining.py) provides `stop`, `start` and `auto` using `--schedule-switch`; the legacy helper mode remains supported.
 
 ## Individual chip temperatures
 
@@ -178,7 +180,7 @@ py tools\probe.py 192.168.1.100
 
 The probe performs API reads only and prints model, firmware, API version and selected telemetry. It excludes salts, MAC addresses, serial numbers and pool credentials. API 2.x on port 4028 is not supported.
 
-An API failure makes API entities unavailable. A web failure invalidates individual chip data and heatmaps without discarding otherwise valid API readings. The LuCI session is isolated per miner and closed when the integration unloads. Diagnostic downloads exclude configured credentials, cookies and endpoint URLs.
+An API failure makes telemetry entities unavailable; enabled mining buttons and the Automatic schedule switch remain callable so a stopped miner can be resumed. A web failure invalidates individual chip data and heatmaps without discarding otherwise valid API readings. The LuCI session is isolated per miner and closed when the integration unloads. Diagnostic downloads exclude configured credentials, cookies and endpoint URLs.
 
 ## Uninstall
 

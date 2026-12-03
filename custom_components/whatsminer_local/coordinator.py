@@ -18,7 +18,7 @@ from .const import (
     CONF_PERCENT_MODE, CONF_WEB_CHIPS, CONF_WEB_PASSWORD, CONF_WEB_USERNAME,
     CONF_WEB_SCAN_INTERVAL, DEFAULT_WEB_INTERVAL,
     CONF_WEB_VERIFY_SSL, DEFAULT_WEB_PATH, DEFAULT_WEB_PROTOCOL, DEFAULT_WEB_PORT,
-    DEFAULT_INTERVAL, DEFAULT_PORT, DOMAIN,
+    DEFAULT_INTERVAL, DEFAULT_PORT, DOMAIN, CONF_SCHEDULE,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ class WhatsminerCoordinator(DataUpdateCoordinator):
         self.percent_mode = self.config.get(CONF_PERCENT_MODE, "normal")
         self.last_power_percent_command = None
         self.last_mining_command = None
+        self.scheduler = None
         self.chip_boards = []
         self.chip_snapshots = {}
         self.chip_updated_at = None
@@ -51,6 +52,20 @@ class WhatsminerCoordinator(DataUpdateCoordinator):
                 verify_ssl=self.config.get(CONF_WEB_VERIFY_SSL, True), detach_session=True)
         super().__init__(hass, LOGGER, name=DOMAIN, update_interval=timedelta(
             seconds=self.config.get(CONF_SCAN_INTERVAL, DEFAULT_INTERVAL)))
+        self.data = {}  # Unknown telemetry remains unknown if a stopped miner has no summary.
+
+    def set_schedule_enabled(self, enabled):
+        from .schedule import pause_times
+        if enabled:
+            pause_times(self.config)
+        if bool(self.config.get(CONF_SCHEDULE, False)) == enabled:
+            return
+        self.config = {**self.config, CONF_SCHEDULE: enabled}
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, CONF_SCHEDULE: enabled})
+        if self.scheduler is not None:
+            self.scheduler.configure()
+        self.async_update_listeners()
 
     async def _async_update_data(self):
         try:

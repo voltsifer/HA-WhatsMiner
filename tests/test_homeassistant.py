@@ -128,6 +128,165 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.client.set_mining.assert_awaited_once_with(True, 'super', 'secret')
         self.assertFalse(coordinator.last_update_success)
 
+    async def drain_schedule(self, coordinator):
+        await self.hass.async_block_till_done()
+        if coordinator.scheduler._task is not None:
+            await asyncio.wait_for(asyncio.shield(coordinator.scheduler._task), 2)
+        await self.hass.async_block_till_done()
+
+    async def test_native_schedule_local_boundaries_and_unload(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from unittest.mock import Mock
+        clock = [datetime(2026, 12, 3, 7, tzinfo=ZoneInfo('Asia/Irkutsk'))]
+        callbacks, cancels = {}, []
+
+        def track(hass, cb, *, hour, minute, second):
+            callbacks[(hour, minute, second)] = cb
+            cancel = Mock()
+            cancels.append(cancel)
+            return cancel
+
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', side_effect=lambda *a: clock[0]), \
+             patch('custom_components.whatsminer_local.schedule.async_track_time_change', side_effect=track):
+            entry = await self.add_entry(control=True, extra={'enable_schedule': True})
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            self.client.set_mining.assert_not_awaited()  # Defer until HA startup.
+            self.assertEqual(set(callbacks), {(7, 0, 0), (9, 0, 0), (17, 0, 0), (20, 0, 0)})
+            await self.hass.async_start()
+            await self.drain_schedule(coordinator)
+            self.client.set_mining.assert_awaited_once_with(False, 'super', 'secret')
+            for hour, enabled in ((9, True), (17, False), (20, True)):
+                clock[0] = clock[0].replace(hour=hour)
+                callbacks[(hour, 0, 0)](clock[0])
+                await self.drain_schedule(coordinator)
+                self.client.set_mining.assert_awaited_with(enabled, 'super', 'secret')
+            self.assertEqual(self.client.set_mining.await_count, 4)
+            callbacks[(20, 0, 0)](clock[0])
+            await self.drain_schedule(coordinator)
+            self.assertEqual(self.client.set_mining.await_count, 4)
+            await self.hass.config_entries.async_unload(entry.entry_id)
+            callbacks[(7, 0, 0)](clock[0])
+            self.assertEqual(self.client.set_mining.await_count, 4)
+            self.assertTrue(all(c.called for c in cancels))
+
+    async def test_native_schedule_switch_and_persistent_manual_hold(self):
+        from datetime import datetime, timezone
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', return_value=datetime(2026, 12, 3, 10, tzinfo=timezone.utc)):
+            entry = await self.add_entry(control=True)
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            switch = self.hass.states.async_all('switch')[0]
+            self.assertEqual(switch.state, 'off')
+            await self.hass.async_start()
+            self.client.set_mining.assert_not_awaited()
+            await self.hass.services.async_call('switch', 'turn_on', {'entity_id': switch.entity_id}, blocking=True)
+            await self.drain_schedule(coordinator)
+            self.client.set_mining.assert_awaited_once_with(True, 'super', 'secret')
+            self.assertIs(self.hass.data[DOMAIN][entry.entry_id], coordinator)
+            self.assertTrue(entry.options['enable_schedule'])
+            suspend = next(s for s in self.hass.states.async_all('button') if s.entity_id.endswith('suspend_mining'))
+            await self.hass.services.async_call('button', 'press', {'entity_id': suspend.entity_id}, blocking=True)
+            await self.hass.async_block_till_done()
+            self.assertFalse(entry.options['enable_schedule'])
+            self.assertEqual(self.hass.states.get(switch.entity_id).state, 'off')
+            self.client.set_mining.assert_awaited_with(False, 'super', 'secret')
+            self.assertEqual(self.client.set_mining.await_count, 2)
+            await self.hass.config_entries.async_reload(entry.entry_id)
+            await self.hass.async_block_till_done()
+            self.assertEqual(self.client.set_mining.await_count, 2)
+
+    async def test_native_schedule_reconciles_without_initial_telemetry(self):
+        from datetime import datetime, timezone
+        self.client.read_snapshot.side_effect = APIError(-1)
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', return_value=datetime(2026, 12, 3, 10, tzinfo=timezone.utc)):
+            entry = await self.add_entry(control=True, extra={'enable_schedule': True})
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            self.assertFalse(coordinator.last_update_success)
+            self.assertEqual(coordinator.data, {})
+            await self.hass.async_start()
+            await self.drain_schedule(coordinator)
+            self.client.set_mining.assert_awaited_once_with(True, 'super', 'secret')
+            self.assertFalse(coordinator.last_update_success)
+
+    async def test_native_schedule_failure_no_retry_until_new_target(self):
+        from datetime import datetime, timezone
+        from custom_components.whatsminer_local.api import CommandTransportError
+        clock = [datetime(2026, 12, 3, 7, tzinfo=timezone.utc)]
+        self.client.set_mining.side_effect = CommandTransportError('write', 'Timed out')
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', side_effect=lambda *a: clock[0]):
+            entry = await self.add_entry(control=True, extra={'enable_schedule': True})
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            await self.hass.async_start()
+            await self.drain_schedule(coordinator)
+            self.assertIsNotNone(coordinator.scheduler.last_error)
+            self.assertEqual(coordinator.last_mining_command['status'], 'unknown')
+            coordinator.scheduler.request()
+            await self.drain_schedule(coordinator)
+            await coordinator.async_refresh()
+            self.assertEqual(self.client.set_mining.await_count, 1)
+            clock[0] = clock[0].replace(hour=9)
+            self.client.set_mining.side_effect = None
+            coordinator.scheduler.request()
+            await self.drain_schedule(coordinator)
+            self.assertEqual(self.client.set_mining.await_count, 2)
+            self.assertIsNone(coordinator.scheduler.last_error)
+            self.assertEqual(coordinator.last_mining_command['source'], 'schedule')
+
+    async def test_native_schedule_cancel_queued_command(self):
+        from datetime import datetime, timezone
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', return_value=datetime(2026, 12, 3, 7, tzinfo=timezone.utc)):
+            entry = await self.add_entry(control=True)
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            await self.hass.async_start()
+            await coordinator.command_lock.acquire()
+            coordinator.set_schedule_enabled(True)
+            await asyncio.sleep(0)
+            coordinator.set_schedule_enabled(False)
+            coordinator.command_lock.release()
+            await self.drain_schedule(coordinator)
+            self.client.set_mining.assert_not_awaited()
+
+    async def test_native_schedule_options_and_invalid_times(self):
+        from custom_components.whatsminer_local.config_flow import control_error
+        entry = await self.add_entry(control=True)
+        options = await self.hass.config_entries.options.async_init(entry.entry_id)
+        options = await self.hass.config_entries.options.async_configure(options['flow_id'], {
+            'host': '192.0.2.10', 'scan_interval': 30, 'enable_control': True, 'web_chips': False})
+        schema = options['data_schema']
+        keys = {str(key) for key in schema.schema}
+        self.assertTrue({'enable_schedule', 'pause_1_start', 'pause_1_end', 'pause_2_start', 'pause_2_end'} <= keys)
+        values = {'password': 'secret', 'min_power': 1500, 'max_power': 3500, 'enable_schedule': True,
+                  'pause_1_start': '07:00:00', 'pause_1_end': '07:00:00'}
+        self.assertEqual(control_error(values), 'invalid_schedule')
+        values['pause_1_end'] = '09:00:00'
+        self.assertIsNone(control_error(values))
+        self.client.set_mining.assert_not_awaited()
+        invalid = {'account': 'super', 'min_power': 1500, 'max_power': 3500,
+                   'enable_schedule': True, 'pause_1_start': '07:00:00', 'pause_1_end': '07:00:00',
+                   'pause_2_start': '17:00:00', 'pause_2_end': '20:00:00'}
+        result = await self.hass.config_entries.options.async_configure(options['flow_id'], invalid)
+        self.assertEqual(result['errors']['base'], 'invalid_schedule')
+        result = await self.hass.config_entries.options.async_configure(
+            options['flow_id'], {**invalid, 'pause_1_end': '09:00:00'})
+        self.assertEqual(result['type'], 'create_entry')
+        await self.hass.async_block_till_done()
+        self.assertTrue(entry.options['enable_schedule'])
+        self.assertEqual(entry.options['pause_2_end'], '20:00:00')
+        self.assertEqual(entry.options['password'], 'secret')
+        self.client.set_mining.assert_not_awaited()  # HA has not started yet.
+
+    async def test_native_schedule_options_apply_without_reload(self):
+        from datetime import datetime, timezone
+        with patch('custom_components.whatsminer_local.schedule.dt_util.now', return_value=datetime(2026, 12, 3, 6, 30, tzinfo=timezone.utc)):
+            entry = await self.add_entry(control=True)
+            coordinator = self.hass.data[DOMAIN][entry.entry_id]
+            await self.hass.async_start()
+            self.hass.config_entries.async_update_entry(entry, options={
+                'enable_schedule': True, 'pause_1_start': '06:00:00', 'pause_1_end': '07:00:00'})
+            await self.drain_schedule(coordinator)
+            self.assertIs(self.hass.data[DOMAIN][entry.entry_id], coordinator)
+            self.client.set_mining.assert_awaited_once_with(False, 'super', 'secret')
+
     async def test_number_bounds_command_and_diagnostics(self):
         entry = await self.add_entry(control=True)
         numbers = self.hass.states.async_all('number')

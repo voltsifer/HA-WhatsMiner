@@ -1,4 +1,4 @@
-# HA-WhatsMiner 0.6.0 validation
+# HA-WhatsMiner 0.7.0 validation
 
 Date: October 29, 2026.
 
@@ -76,3 +76,5 @@ Grafana dashboard revision 2 adds a 516-value rendering regression at 2048x400, 
 Version 0.6.0 adds real TCP-framed mining service start/stop and no-retry tests, HA button lifecycle/reload/read-only/error tests, and tests running the actual peak-hour blueprint in Home Assistant. Blueprint coverage includes startup reconciliation, schedule boundaries, disabled/manual hold, cancellation while verifying, ambiguous acknowledgement without retry, failure notifications, and rejected stale/missing/negative/non-finite/non-watt readings. Physical standby power, fan cooldown and firmware-specific suspend/resume behavior still require commissioning on the actual miner. The supplied tariff schedule is user-provided; no tariff calendar or holiday rules are inferred.
 
 Remote CLI tests use a local HTTP server to verify authenticated JSON, manual hold before start/stop, return to automatic control, fail-fast behavior without retries, redirect rejection and validation before network I/O. They do not connect to a real HA instance.
+
+Version 0.7.0 adds native scheduler tests for inclusive/exclusive boundaries, local time, overnight and overlapping windows, invalid times, HA startup, missing initial telemetry, four timer registrations/unload, manual hold persistence, switch/config synchronization without reload, failure/no-retry, queued action cancellation and remote native-switch calls. The actual firmware's repeated suspend/wake behavior and standby/cooling power still require user commissioning. Native schedule acknowledgements are not asserted to be measured physical states.

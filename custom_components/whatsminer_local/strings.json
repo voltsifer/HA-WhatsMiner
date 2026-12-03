@@ -13,15 +13,20 @@
         }
       },
       "control": {
-        "title": "Power control",
-        "description": "Enter limits appropriate for your exact model. Enable API Write in WhatsminerTool. Use super or user1–user3. Setup does not test credentials with a write command. This is the password for the selected API account, separate from web login credentials. The super account has its own password; do not assume the web admin password matches it. Manage account passwords in WhatsminerTool > Password.",
+        "title": "Power, mining and schedule",
+        "description": "Enter limits appropriate for your exact model. Enable API Write in WhatsminerTool. Use super or user1–user3. Setup does not test credentials with a write command. This is the password for the selected API account, separate from web login credentials. The super account has its own password; do not assume the web admin password matches it. Manage account passwords in WhatsminerTool > Password. The daily schedule uses the HA local time zone. Leave it disabled for manual control. Enabling it applies the current interval after saving and on HA startup: suspend inside either pause, resume outside. Manual mining buttons turn the schedule off; Automatic schedule turns it back on. Each pause must have different start/end times; overnight pauses are supported.",
         "data": {
           "account": "API account",
           "password": "API password",
           "min_power": "Minimum permitted power (W)",
           "max_power": "Maximum permitted power (W)",
           "min_power_percent": "Minimum permitted power percentage",
-          "power_percent_mode": "Default power percentage adjustment mode"
+          "power_percent_mode": "Default power percentage adjustment mode",
+          "enable_schedule": "Enable daily schedule",
+          "pause_1_start": "Pause 1 start",
+          "pause_1_end": "Pause 1 end",
+          "pause_2_start": "Pause 2 start",
+          "pause_2_end": "Pause 2 end"
         }
       },
       "web": {
@@ -40,7 +45,8 @@
       "password_required": "Enter the API password.",
       "invalid_limits": "Minimum must be below maximum.",
       "different_device": "Different miner at this address. Add it as a separate device.",
-      "web_credentials_required": "Enter the web username and password for LuCI login."
+      "web_credentials_required": "Enter the web username and password for LuCI login.",
+      "invalid_schedule": "Enter valid local times and different start/end values for each pause."
     },
     "abort": {
       "already_configured": "This miner is already configured."
@@ -59,15 +65,20 @@
         "description": "This is the first settings step. Select Submit to edit API account/password and power limits when power control is enabled, then web authentication when chip data is enabled. Settings are saved only after the final step. The API connection uses TCP port 4433 automatically."
       },
       "control": {
-        "title": "Power control",
-        "description": "Enter the password for the selected API account (super or user1-user3). These are separate from web login credentials. A blank password keeps the stored value. Select Submit to continue to web settings when enabled; changes are saved only after the final step. Saving does not issue power commands. The super account has its own password; do not assume the web admin password matches it. Manage account passwords in WhatsminerTool > Password.",
+        "title": "Power, mining and schedule",
+        "description": "Enter the password for the selected API account (super or user1-user3). These are separate from web login credentials. A blank password keeps the stored value. Select Submit to continue to web settings when enabled; changes are saved only after the final step. The super account has its own password; do not assume the web admin password matches it. Manage account passwords in WhatsminerTool > Password. The daily schedule uses the HA local time zone. Leave it disabled for manual control. Enabling it applies the current interval after saving and on HA startup: suspend inside either pause, resume outside. Manual mining buttons turn the schedule off; Automatic schedule turns it back on. Each pause must have different start/end times; overnight pauses are supported.",
         "data": {
           "account": "API account",
           "password": "New API password",
           "min_power": "Minimum permitted power (W)",
           "max_power": "Maximum permitted power (W)",
           "min_power_percent": "Minimum permitted power percentage",
-          "power_percent_mode": "Default power percentage adjustment mode"
+          "power_percent_mode": "Default power percentage adjustment mode",
+          "enable_schedule": "Enable daily schedule",
+          "pause_1_start": "Pause 1 start",
+          "pause_1_end": "Pause 1 end",
+          "pause_2_start": "Pause 2 start",
+          "pause_2_end": "Pause 2 end"
         }
       },
       "web": {
@@ -86,7 +97,8 @@
       "password_required": "Enter the API password.",
       "invalid_limits": "Minimum must be below maximum.",
       "different_device": "Different miner at this address. Add it separately.",
-      "web_credentials_required": "Enter the web username and password for LuCI login."
+      "web_credentials_required": "Enter the web username and password for LuCI login.",
+      "invalid_schedule": "Enter valid local times and different start/end values for each pause."
     }
   }
 }

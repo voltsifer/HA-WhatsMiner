@@ -31,3 +31,8 @@ LEGACY_WEB_OPTIONS = frozenset({
 })
 DEFAULT_PERCENT_MIN = 50
 CARD_URL = "/ha-whatsminer/ha-whatsminer-heatmap-card.js"
+
+CONF_SCHEDULE = "enable_schedule"
+PAUSE_KEYS = ("pause_1_start", "pause_1_end", "pause_2_start", "pause_2_end")
+DEFAULT_PAUSES = ("07:00:00", "09:00:00", "17:00:00", "20:00:00")
+SCHEDULE_KEYS = frozenset((CONF_SCHEDULE, *PAUSE_KEYS))

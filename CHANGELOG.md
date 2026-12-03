@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Add an opt-in daily schedule directly to the existing device control options: two local-time pauses, defaulting to 07:00-09:00 and 17:00-20:00, without helpers or blueprints.
+- Add an Automatic schedule switch; manual mining buttons disable automatic scheduling persistently. Re-enabling applies the current interval.
+- Use HA local-time timers and startup reconciliation, serialized guarded writes, failure notifications and no automatic write retries. Unload/manual hold cancels future work.
+- Keep saved control entries loadable without initial mining telemetry so a stopped miner can be resumed after HA startup.
+- Add native schedule switch support to the remote CLI while preserving legacy helper mode. Retain external blueprint files for compatibility.
+- Keep schedules off for existing installations until explicitly enabled. Power targets, fan settings and chip polling are unchanged.
+
 ## 0.6.0
 
 - Add explicit Suspend mining and Resume mining buttons using authenticated API 3.x service stop/start; reuse the enabled power-control credentials.

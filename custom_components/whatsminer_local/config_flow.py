@@ -7,11 +7,13 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .api import WhatsminerClient, WhatsminerError
+from .schedule import pause_times
 from .const import (
     ACCOUNTS, CONF_ACCOUNT, CONF_CONTROL, CONF_MAX, CONF_MIN,
     DEFAULT_INTERVAL, DEFAULT_PORT, DOMAIN, CONF_PERCENT_MIN, CONF_PERCENT_MODE,
     DEFAULT_PERCENT_MIN, CONF_WEB_CHIPS, CONF_WEB_USERNAME, CONF_WEB_PASSWORD,
     CONF_WEB_VERIFY_SSL, CONF_WEB_SCAN_INTERVAL, DEFAULT_WEB_INTERVAL, LEGACY_WEB_OPTIONS,
+    CONF_SCHEDULE, PAUSE_KEYS, DEFAULT_PAUSES,
 )
 
 
@@ -35,6 +37,9 @@ def control_schema(values):
     for key in (CONF_MIN, CONF_MAX):
         marker = vol.Required(key, default=values[key]) if key in values else vol.Required(key)
         fields[marker] = vol.All(vol.Coerce(int), vol.Range(min=1, max=100000))
+    fields[vol.Required(CONF_SCHEDULE, default=values.get(CONF_SCHEDULE, False))] = bool
+    for key, default in zip(PAUSE_KEYS, DEFAULT_PAUSES):
+        fields[vol.Required(key, default=values.get(key, default))] = selector.TimeSelector()
     return vol.Schema(fields)
 
 
@@ -48,6 +53,11 @@ def control_error(values):
         return "password_required"
     if values[CONF_MIN] >= values[CONF_MAX]:
         return "invalid_limits"
+    if values.get(CONF_SCHEDULE):
+        try:
+            pause_times(values)
+        except ValueError:
+            return "invalid_schedule"
     return None
 
 
@@ -144,6 +154,7 @@ class WhatsminerOptionsFlow(WebFlowMixin, config_entries.OptionsFlow):
                     return await self.async_step_control()
                 # Overwrite old password so disabling control does not preserve it in options.
                 self._pending[CONF_PASSWORD] = ""
+                self._pending[CONF_SCHEDULE] = False
                 return await self._finish()
         return self.async_show_form(step_id="init", data_schema=connection_schema(user_input or current), errors=errors)
 
