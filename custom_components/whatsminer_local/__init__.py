@@ -5,6 +5,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_when_setup
 
 from .const import CARD_URL, DOMAIN, LEGACY_WEB_OPTIONS, CONF_CONTROL, SCHEDULE_KEYS
 from .coordinator import WhatsminerCoordinator
@@ -26,10 +27,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+async def _register_heatmap(hass: HomeAssistant, _component: str) -> None:
+    """Load the module once per HA startup, independent of miner count."""
+    from homeassistant.components.frontend import add_extra_js_url
+
+    add_extra_js_url(hass, CARD_URL)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await hass.http.async_register_static_paths([
         StaticPathConfig(CARD_URL, str(Path(__file__).parent / "www" / "ha-whatsminer-heatmap-card.js"), False)
     ])
+    async_when_setup(hass, "frontend", _register_heatmap)
     return True
 
 

@@ -68,6 +68,17 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry.state, ConfigEntryState.LOADED)
         return entry
 
+    async def test_heatmap_on_frontend_setup(self):
+        from custom_components.whatsminer_local.const import CARD_URL
+        with patch("custom_components.whatsminer_local.async_when_setup") as hook:
+            await self.add_entry()
+            hook.assert_called_once()
+            hass, component, register = hook.call_args.args
+            self.assertEqual(component, "frontend")
+            with patch("homeassistant.components.frontend.add_extra_js_url") as add_module:
+                await register(hass, component)
+                add_module.assert_called_once_with(self.hass, CARD_URL)
+
     async def test_readonly_lifecycle(self):
         entry = await self.add_entry()
         self.assertGreater(len(self.hass.states.async_all('sensor')), 20)
@@ -461,6 +472,7 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
             cached = coordinator.chip_snapshots
             for board in boards:
                 slot = board.attributes['slot']
+                self.assertEqual(board.attributes['miner_host'], '192.0.2.10')
                 text = board.attributes['chip_snapshot']
                 self.assertIsInstance(text, str)
                 self.assertNotIn('do-not-export', text)

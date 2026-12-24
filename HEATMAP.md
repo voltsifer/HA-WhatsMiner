@@ -2,14 +2,29 @@
 
 The heatmap is a dashboard card; it does not automatically create a dashboard or appear as a full map on the miner device page. The card requires individual chip readings from the web adapter. API board minimum/average/maximum statistics are insufficient to reconstruct individual temperatures.
 
-## Register the resource
+## Add the card
 
-The JavaScript is installed with the integration, including HACS installations. After installing and restarting Home Assistant:
+Starting in 0.7.1, the integration serves the card locally and registers it once per Home Assistant startup using the frontend module API. It does not write to dashboard storage or require an entry in Resources. Restart Home Assistant and refresh your browser. Existing manual resource entries can be removed after upgrading, especially old URLs with version query strings.
 
-1. Open the dashboard resource settings. Depending on HA version, use **Settings → Dashboards → menu ⋮ → Resources**. Advanced Mode in your profile may be needed.
-2. Add **`/ha-whatsminer/ha-whatsminer-heatmap-card.js`**, type **JavaScript module**. Use this permanent URL without a version query parameter.
-3. Reload the browser. After integration upgrades, restart Home Assistant and reload the dashboard page; the resource URL stays unchanged. If an old card remains cached, perform a hard refresh or clear the frontend cache. An already open page keeps its loaded JavaScript until it is reloaded.
-4. Open your dashboard, select **Edit → Add card → Manual**, and use automatic discovery. Individual chip temperature sensors can remain disabled:
+In **Edit dashboard → Add card → Manual**, use:
+
+```yaml
+type: custom:ha-whatsminer-heatmap-card
+```
+
+With multiple miners, the selector shows the configured host, the number of maps with chip data and the peak reported temperature. Select a host to render only its boards. All boards are shown initially. The count covers discovered maps, not an expected number of slots. A host is metadata on each map sensor (`miner_host`), not a new network connection. Hostnames/IPs are visible to users and exporters with access to those sensors. Discovery uses exact case-insensitive host matching, without DNS lookup.
+
+For a fixed miner, use its configured hostname or IP (replace the example):
+
+```yaml
+type: custom:ha-whatsminer-heatmap-card
+host: "192.0.2.10"
+layout: m60vk2a
+```
+
+On narrow cards the M60VK2A overview fits all columns. Select **Show labels** to scroll through readings and **Fit board** to return. Tap a cell for details under its board. The layout is an unverified reconstruction.
+
+Optional settings for automatic discovery:
 
 ```yaml
 type: custom:ha-whatsminer-heatmap-card
@@ -22,7 +37,6 @@ max_temperature: 110
 
 Automatic discovery finds enabled Board N web chip map sensors by their source/slot/chips attributes, including renamed entities. It discovers all available miners, not just the first miner or three fixed boards. Board friendly names identify the sources. A new board appears on the next HA state update; known sources that become unavailable display a data error rather than stale temperatures. No entities or settings are changed by discovery. `columns` controls the logical grid width, not physical board geometry. A board with 172 readings produces 172 chip cells, including cells whose readings are missing. The 70–110°C values define only the color scale, not recommended operating limits. The card picker also provides an automatic-discovery starter configuration without placeholder entity IDs.
 
-If you previously registered a URL ending in `?v=...`, edit that existing resource once and remove the query parameter. Do not add a duplicate resource. The unversioned path is already supported by the integration; no new integration release is required for this URL change. The static resource is registered with Home Assistant's long-lived cache headers disabled.
 
 ## Explicit selection (optional)
 
@@ -149,7 +163,7 @@ Manual `layouts` continue to use the supplied source IDs without applying the pr
 
 ## Troubleshooting
 
-- **Custom element does not exist**: verify the JavaScript resource URL and module type, then reload the browser. Installing the integration through HACS does not automatically register this custom dashboard resource.
+- **Custom element does not exist**: check that HA-WhatsMiner loaded successfully, restart HA and hard-refresh the browser.
 - **Entity does not exist**: the configuration points to an unknown ID, often an unchanged example. Remove `entity`/`entities` and use `auto_discover: true`, or select actual board map entities.
 - **No web chip maps found**: no suitable source is visible yet. Enable web chip data and the board map sensors, then check Web chip data status.
 - **No fresh chip data**: check that the selected entity is a Board N web chip map sensor, is enabled and available, and exposes a non-empty `chips` attribute. Check Web chip data status for a source/login/certificate failure.

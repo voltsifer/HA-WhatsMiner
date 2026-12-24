@@ -1,4 +1,4 @@
-/* HA-WhatsMiner 0.5.5 — dependency-free Lovelace card. MIT. */
+/* HA-WhatsMiner 0.7.1 — dependency-free Lovelace card. MIT. */
 export function finiteTemperature(value) {
   if (value === null || value === undefined || typeof value === "boolean" || value === "") return null;
   const number = Number(value);
@@ -30,10 +30,10 @@ export function chipColor(temperature, min, max, mode = "absolute", reference = 
   if (temperature === null) return "#596474";
   if (mode === "delta") {
     const delta = Math.max(-1, Math.min(1, (temperature - reference) / spread));
-    return delta >= 0 ? `hsl(${150 * (1 - delta)} 68% 42%)` : `hsl(${150 - delta * 65} 65% 44%)`;
+    return delta >= 0 ? `hsl(${150 * (1 - delta)} 68% 29%)` : `hsl(${150 - delta * 65} 65% 34%)`;
   }
   const ratio = Math.max(0, Math.min(1, (temperature - min) / (max - min)));
-  return `hsl(${210 * (1 - ratio)} 72% 44%)`;
+  return `hsl(${210 * (1 - ratio)} 72% 29%)`;
 }
 
 export function layoutCells(chips, explicitLayout, columns) {
@@ -96,13 +96,55 @@ export function boardPlacement(chips, config, slot) {
 
 const css = `
 :host{display:block}*{box-sizing:border-box}ha-card{display:block;padding:20px;color:var(--primary-text-color,#e9eff7);background:var(--ha-card-background,var(--card-background-color,#151e2b));border-radius:var(--ha-card-border-radius,16px);border:1px solid var(--divider-color,#344154);font-family:var(--paper-font-body1_-_font-family,system-ui,sans-serif)}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.title{font-size:20px;font-weight:650}.subtitle{font-size:12px;color:var(--secondary-text-color,#a5b4c8);margin-top:6px}.modes{display:flex;gap:5px}.mode{border:1px solid var(--divider-color,#40516a);border-radius:8px;padding:7px 10px;background:transparent;color:inherit;cursor:pointer;font-size:12px}.mode.active{background:#246475;color:white;border-color:#51c6c9}.board{margin-top:22px}.boardhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.boardname{font-weight:650}.stats{font-size:12px;color:var(--secondary-text-color,#a5b4c8)}.placement{font-size:11px;margin:7px 0 10px;color:var(--secondary-text-color,#a5b4c8)}.scroll{overflow-x:auto;padding-bottom:5px}.grid{display:grid;gap:5px;min-width:min-content}.chip{border:1px solid #ffffff24;color:#fff;text-shadow:0 1px 2px #0008;min-width:46px;min-height:51px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;font:inherit;cursor:pointer;padding:6px 3px}.chip:hover,.chip:focus-visible{outline:2px solid var(--primary-text-color,#fff);outline-offset:1px}.chipid{font-size:10px;opacity:.88}.temp{font-size:12px;font-weight:700}.missing{background:repeating-linear-gradient(45deg,#536071,#536071 4px,#424e60 4px,#424e60 8px)!important}.legend{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--secondary-text-color,#a5b4c8);margin-top:20px;flex-wrap:wrap}.bar{width:140px;height:7px;border-radius:5px;background:linear-gradient(90deg,hsl(210 72% 44%),hsl(150 72% 44%),hsl(70 72% 44%),hsl(0 72% 44%))}.bar.delta{background:linear-gradient(90deg,hsl(215 65% 44%),hsl(150 68% 42%),hsl(0 68% 42%))}.message{padding:16px 0;color:var(--secondary-text-color,#a5b4c8)}.details{padding:10px;margin-top:12px;border-radius:8px;background:#8097b018;font-size:13px;min-height:36px}.note{margin-top:9px;color:var(--secondary-text-color,#a5b4c8);font-size:11px;line-height:1.5}.demo{padding:7px 10px;background:#8b5c15;color:white;border-radius:7px;font-size:11px;margin-bottom:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.title{font-size:20px;font-weight:650}.subtitle{font-size:12px;color:var(--secondary-text-color,#a5b4c8);margin-top:6px}.modes{display:flex;flex-wrap:wrap;gap:5px}.mode{border:1px solid var(--divider-color,#40516a);border-radius:8px;padding:7px 10px;background:transparent;color:inherit;cursor:pointer;font-size:12px}.mode.active{background:#246475;color:white;border-color:#51c6c9}.board{margin-top:22px}.boardhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.boardname{font-weight:650}.stats{font-size:12px;color:var(--secondary-text-color,#a5b4c8)}.placement{font-size:11px;margin:7px 0 10px;color:var(--secondary-text-color,#a5b4c8)}.scroll{overflow-x:auto;padding-bottom:5px}.grid{display:grid;gap:5px;min-width:min-content}.chip{border:1px solid #ffffff24;color:#fff;text-shadow:0 1px 2px #0008;min-width:46px;min-height:51px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;font:inherit;cursor:pointer;padding:6px 3px}.chip:hover,.chip:focus-visible{outline:2px solid var(--primary-text-color,#fff);outline-offset:1px}.chipid{font-size:10px;opacity:.88}.temp{font-size:12px;font-weight:700}.missing{background:repeating-linear-gradient(45deg,#536071,#536071 4px,#424e60 4px,#424e60 8px)!important}.legend{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--secondary-text-color,#a5b4c8);margin-top:20px;flex-wrap:wrap}.bar{width:140px;height:7px;border-radius:5px;background:linear-gradient(90deg,hsl(210 72% 29%),hsl(150 72% 29%),hsl(70 72% 29%),hsl(0 72% 29%))}.bar.delta{background:linear-gradient(90deg,hsl(215 65% 34%),hsl(150 68% 29%),hsl(0 68% 29%))}.message{padding:16px 0;color:var(--secondary-text-color,#a5b4c8)}.details{padding:10px;margin-top:12px;border-radius:8px;background:#8097b018;font-size:13px;min-height:36px}.note{margin-top:9px;color:var(--secondary-text-color,#a5b4c8);font-size:11px;line-height:1.5}.demo{padding:7px 10px;background:#8b5c15;color:white;border-radius:7px;font-size:11px;margin-bottom:14px}
 `;
 
 const compactCss = `
 :host{min-width:0}ha-card{min-width:0;--chip-height:51px;--board-gap:24px}.boards{min-width:0}.board{min-width:0}.physical{min-width:0;max-width:100%}.physical .grid{min-width:0}.physical .chip{min-width:0;min-height:0;height:var(--chip-height);overflow:hidden;padding:0;gap:0}.physical .chipid,.physical .temp{white-space:nowrap}.mapping-warning{font-size:11px;color:var(--secondary-text-color,#a5b4c8);margin-top:8px}.disclosure{margin-top:8px;font-size:11px;color:var(--secondary-text-color,#a5b4c8)}.disclosure summary{cursor:pointer}.disclosure .note{margin-top:5px}.compact{padding:10px;line-height:1.2;--chip-height:clamp(24px,calc((100dvh - 440px) / var(--heatmap-total-rows,24)),32px);--board-gap:8px}.compact header{gap:6px}.compact .title{font-size:16px}.compact .subtitle{display:none}.compact .mode{padding:5px 8px;font-size:11px}.compact .boards{display:grid;gap:8px;margin-top:8px}.compact .board{margin-top:0}.compact .boardhead{line-height:14px;flex-wrap:nowrap;align-items:center;gap:8px;margin-bottom:4px;min-width:0}.compact .boardname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.compact .stats{font-size:11px;white-space:nowrap;flex-shrink:0}.compact .board>.placement{display:none}.compact .grid{gap:2px}.compact .chipid{font-size:9px;line-height:10px}.compact .temp{font-size:11px;line-height:12px}.compact .scroll{padding-bottom:0}.compact .updated{font-size:10px;margin-top:2px;line-height:12px}.compact .mapping-warning{margin-top:5px;line-height:14px}.compact .legend{margin-top:7px;gap:6px;line-height:14px}.compact .details{font-size:11px;padding:4px 6px;min-height:22px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.compact .disclosure{margin-top:5px}.compact .disclosure summary{line-height:16px}
 @media(max-width:700px){.compact .boardhead{flex-wrap:wrap;gap:2px}.compact .boardname{flex-basis:100%}.compact .title{font-size:14px}.compact .physical .chipid{font-size:8px}.compact .physical .temp{font-size:9px}}
 `;
+
+const fleetCss = `
+.fleet{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.miner{font:inherit;text-align:left;background:var(--secondary-background-color,#8097b012);
+ color:inherit;border:1px solid var(--divider-color,#40516a);border-radius:11px;
+ padding:8px 12px;min-height:44px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.miner[aria-pressed=true]{background:#126268;color:white;border-color:#41bcb9}
+.miner strong{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.miner small{display:block;font-size:11px;margin-top:3px;opacity:.9}
+.miner:hover,.mode:hover{border-color:var(--primary-color,#41bcb9)}
+.board{border-top:1px solid var(--divider-color,#40516a);padding-top:8px}
+.stats,.temp{font-variant-numeric:tabular-nums}
+.chip{color:#fff;text-shadow:0 1px 2px #000b}
+.chip[aria-pressed=true]{box-shadow:inset 0 0 0 2px white,inset 0 0 0 3px #162834}
+.compact .details{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+.compact .boardhead{flex-wrap:wrap}
+.compact .stats{white-space:normal}
+.physical .grid{min-width:880px}
+.compact .physical .grid{min-width:748px}
+.scroll{overscroll-behavior-x:contain}
+ha-card{container-type:inline-size}
+.zoom{display:none}
+@container(max-width:879px){
+ .zoom{display:inline-block}
+ .overview .physical .grid{min-width:0;gap:2px}
+ .overview .physical .chip span{display:none}
+ .overview .physical .chip{border-radius:3px}
+}
+@container(max-width:500px){
+ .miner{flex:1 1 124px}
+ .compact .boardname{flex-basis:100%}
+ .compact .mode{min-height:34px}
+ .compact .physical .chipid{font-size:9px}
+ .compact .physical .temp{font-size:11px}
+ .compact .physical .chip{height:var(--chip-height)}
+ .compact .physical{--chip-height:34px}
+}
+`;
+
+function normalizeHost(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
 
 export class HAWhatsminerHeatmapCard extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); this._mode = "absolute"; }
@@ -119,6 +161,12 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     if (typeof autoDiscover !== "boolean") throw new Error("auto_discover must be true or false");
     if (!Array.isArray(entities) || (!autoDiscover && !entities.length) || entities.some(id => typeof id !== "string" || !id.startsWith("sensor."))) throw new Error("Specify web chip map sensors or use auto_discover: true without entity/entities");
     if (autoDiscover && entities.length) throw new Error("Remove entity/entities when using auto_discover: true");
+    if (config.host !== undefined && (!normalizeHost(config.host) || !autoDiscover)) {
+      throw new Error("Use host with automatic discovery and a non-empty host name or IP address");
+    }
+    this._host = normalizeHost(config.host);
+    this._selected = "";
+    this._hosts = new Map();
     const min = config.min_temperature ?? 70, max = config.max_temperature ?? 110;
     if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) throw new Error("Check the color scale limits");
     const columns = config.columns ?? (config.layout === "m60vk2a" ? 22 : 10);
@@ -140,18 +188,68 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     const next = this._entityIds().map(id => [id, hass.states[id]]);
     if (this._previous && next.length === this._previous.length && next.every(([id, state], i) => id === this._previous[i][0] && state === this._previous[i][1])) return;
     this._previous = next;
-    this._render();
+    this._render(next.map(([id]) => id));
   }
   _entityIds() {
     if (!this._config || !this._hass) return [];
     if (!this._config.auto_discover) return this._config.entities;
-    for (const [id, state] of Object.entries(this._hass.states)) {
-      const attrs = state.attributes;
-      if (id.startsWith("sensor.") && attrs?.source === "web" && Number.isInteger(attrs.slot) && Array.isArray(attrs.chips)) this._discovered.add(id);
+    const states = this._hass.states;
+    for (const id in states) {
+      if (!id.startsWith("sensor.")) continue;
+      const attrs = states[id].attributes;
+      if (attrs?.source === "web" && Number.isInteger(attrs.slot) && Array.isArray(attrs.chips)) {
+        this._discovered.add(id);
+        this._hosts.set(id, normalizeHost(attrs.miner_host));
+      }
     }
     // Keep known unavailable sources visible; removed/renamed entities are forgotten.
-    for (const id of this._discovered) if (!this._hass.states[id]) this._discovered.delete(id);
-    return [...this._discovered].sort((a, b) => a.localeCompare(b));
+    for (const id of this._discovered) {
+      if (!states[id]) {
+        this._discovered.delete(id);
+        this._hosts.delete(id);
+      }
+    }
+    return [...this._discovered].filter(id => !this._host || this._hosts.get(id) === this._host)
+      .sort((a, b) => this._hosts.get(a).localeCompare(this._hosts.get(b), "en", {numeric: true})
+        || states[a].attributes.slot - states[b].attributes.slot || a.localeCompare(b));
+  }
+  _fleet(card, ids) {
+    if (!this._config.auto_discover || this._host) return ids;
+    const groups = new Map();
+    for (const id of ids) {
+      const host = this._hosts.get(id) || "?";
+      if (!groups.has(host)) groups.set(host, []);
+      groups.get(host).push(id);
+    }
+    if (!groups.has(this._selected)) this._selected = "";
+    if (groups.size < 2) return ids;
+    const nav = this._node("div", "fleet");
+    const option = (host, label, summary) => {
+      const button = this._node("button", "miner");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(this._selected === host));
+      button.append(this._node("strong", "", label), this._node("small", "", summary));
+      button.onclick = () => { this._selected = host; this._render(); };
+      nav.append(button);
+    };
+    option("", "All boards", `${ids.length} maps`);
+    for (const [host, boards] of groups) {
+      let live = 0, peak = -Infinity;
+      for (const id of boards) {
+        const state = this._hass.states[id];
+        const chips = state.attributes.chips;
+        if (state.state === "unavailable" || !Array.isArray(chips) || !chips.length) continue;
+        live++;
+        for (const chip of chips) {
+          const value = finiteTemperature(chip.temperature);
+          if (value !== null) peak = Math.max(peak, value);
+        }
+      }
+      const max = Number.isFinite(peak) ? `max ${peak.toFixed(1)}°C` : "no temperature";
+      option(host, host === "?" ? "Other maps" : host, `${live}/${boards.length} reporting · ${max}`);
+    }
+    card.append(nav);
+    return groups.get(this._selected) || ids;
   }
   getCardSize() { return 5; }
   getGridOptions() { return { columns: "full", rows: "auto", min_columns: 6 }; }
@@ -161,12 +259,12 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     if (text !== undefined) el.textContent = String(text);
     return el;
   }
-  _render() {
+  _render(ids = this._entityIds()) {
     if (!this._config || !this._hass) return;
     const cfg = this._config;
     const root = this.shadowRoot;
     root.replaceChildren();
-    const style = this._node("style"); style.textContent = css + compactCss; root.append(style);
+    const style = this._node("style"); style.textContent = css + compactCss + fleetCss; root.append(style);
     const card = this._node("ha-card", cfg.compact ? "compact" : ""); root.append(card);
     if (cfg.demo) card.append(this._node("div", "demo", "DEMO · synthetic data, no miner connection"));
     const header = this._node("header");
@@ -179,9 +277,20 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       button.onclick = () => { this._mode = value; this._render(); };
       modes.append(button);
     }
+    if (cfg.layout === "m60vk2a") {
+      const zoom = this._node("button", "mode zoom");
+      zoom.type = "button";
+      const update = () => {
+        card.classList.toggle("overview", !this._zoomed);
+        zoom.textContent = this._zoomed ? "Fit board" : "Show labels";
+      };
+      zoom.onclick = () => { this._zoomed = !this._zoomed; update(); };
+      update();
+      modes.append(zoom);
+    }
     header.append(modes); card.append(header);
     const details = this._node("div", "details", "Select a chip to view its temperature, median deviation and available telemetry.");
-    const entities = this._entityIds();
+    const entities = this._fleet(card, ids);
     card.style.setProperty("--heatmap-total-rows", String(Math.max(8, entities.length * 8)));
     if (cfg.layout === "m60vk2a") card.append(this._node("div", "mapping-warning", "M60VK2A · Unverified mapping: WEB Cn → PCB U(n+1). U labels and some positions are assumed."));
     const boards = this._node("div", "boards"); card.append(boards);
@@ -260,7 +369,13 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       const telemetry = chipDetails(chip);
       cell.title = `Slot ${slot} · ${chip.id}${chip.pcbLabel ? ` · assumed PCB ${chip.pcbLabel}` : ""} · ${tempText} · Δ ${delta}${telemetry ? ` · ${telemetry}` : ""}`;
       cell.setAttribute("aria-label", cell.title);
-      cell.onclick = () => { details.textContent = cell.title; details.title = cell.title; };
+      cell.onclick = () => {
+        this.shadowRoot.querySelector('.chip[aria-pressed="true"]')?.removeAttribute("aria-pressed");
+        cell.setAttribute("aria-pressed", "true");
+        details.textContent = cell.title;
+        details.title = cell.title;
+        cell.closest(".board")?.append(details);
+      };
       grid.append(cell);
     }
     return scroll;

@@ -1,7 +1,7 @@
 """Telemetry sensors, including boards discovered after a restart."""
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import (
-    PERCENTAGE, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfPower,
+    CONF_HOST, PERCENTAGE, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfPower,
     UnitOfTemperature, UnitOfTime,
 )
 
@@ -124,6 +124,7 @@ class WhatsminerWebBoardSensor(WhatsminerSensor):
         chips = next((b["chips"] for b in self.coordinator.chip_boards if b["slot"] == self.slot), [])
         return {"slot": self.slot, "chips": chips, "updated_at": self.coordinator.chip_updated_at,
                 "source": "web", "chip_count": len(chips),
+                "miner_host": self.coordinator.config[CONF_HOST],
                 "chip_snapshot": self.coordinator.chip_snapshots.get(self.slot)}
 
 

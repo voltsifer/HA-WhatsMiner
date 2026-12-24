@@ -1,6 +1,6 @@
 # HA-WhatsMiner
 
-Local Home Assistant / HAOS integration for WhatsMiner. Version **0.7.0**.
+Local Home Assistant / HAOS integration for WhatsMiner. Version **0.7.1**.
 
 Connect directly to the official API 3.x over TCP port 4433. No MQTT, Node-RED or cloud service is required. All project documentation, default entity names, configuration forms, errors and heatmap labels are in **English**.
 
@@ -36,9 +36,9 @@ Repository: **https://github.com/voltsifer/HA-WhatsMiner**.
 4. Open **Settings → Devices & services → Add integration → HA-WhatsMiner**.
 5. Enter the miner host and polling interval, normally **30 seconds**. API TCP port **4433** is automatic.
 
-Start with power control and web chip data disabled, then compare API telemetry with the miner's interface. HACS installs the heatmap JavaScript with the integration; a second dashboard repository is unnecessary. See [HEATMAP.md](HEATMAP.md) for resource registration.
+Start with power control and web chip data disabled, then compare API telemetry with the miner's interface. HACS installs the heatmap JavaScript with the integration; a second dashboard repository is unnecessary. The integration automatically loads the local JavaScript module when the Home Assistant frontend starts. Restart HA and refresh your browser after updates.
 
-Register the card once at `/ha-whatsminer/ha-whatsminer-heatmap-card.js` as a JavaScript module. This URL stays the same across releases. After an integration update and HA restart, reload the dashboard page to load the updated card. A version query parameter is not required. Use `auto_discover: true` in the card configuration to find board maps without entering entity IDs; see [HEATMAP.md](HEATMAP.md).
+Add a manual dashboard card with just `type: custom:ha-whatsminer-heatmap-card`. Select a miner, show all boards, or set `host` to pin the card to one configured IP or hostname. See [HEATMAP.md](HEATMAP.md).
 
 For three M60VK2A boards on a desktop monitor, use `layout: m60vk2a` with the default compact display and a dedicated full-width Panel view. See [the complete view example](examples/m60vk2a-panel.yaml). The chip cells show U labels; their original WEB C IDs remain available in tooltips and selected-chip details.
 
