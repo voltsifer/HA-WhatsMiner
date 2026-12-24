@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- Mark per-board minima and maxima for each chip metric. Select an extreme in the board header to locate a chip and cycle through ties.
+
 ## 0.7.2
 
 - Group boards in side-by-side miner columns, with scrolling on narrower cards. Show numeric readings by default.

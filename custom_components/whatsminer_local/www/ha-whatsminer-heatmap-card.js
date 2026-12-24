@@ -1,4 +1,4 @@
-/* HA-WhatsMiner 0.7.2 — dependency-free Lovelace card. MIT. */
+/* HA-WhatsMiner 0.7.3 — dependency-free Lovelace card. MIT. */
 export function finiteTemperature(value) {
   if (value === null || value === undefined || typeof value === "boolean" || value === "") return null;
   const number = Number(value);
@@ -143,6 +143,19 @@ const fleetCss = `
 .board{border-top:1px solid var(--divider-color,#40516a);padding-top:8px}
 .stats,.temp{font-variant-numeric:tabular-nums}
 .chip{color:#fff;text-shadow:0 1px 2px #000b}
+.stats{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;overflow-wrap:anywhere}
+.jump{border:0;border-radius:6px;color:white;font:inherit;font-weight:600;cursor:pointer;
+ padding:5px 7px;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.jump.min{background:#07577d}
+.jump.max{background:#973917}
+.jump:hover{filter:brightness(1.15)}
+.chip.min,.chip.max{position:relative}
+.chip.min{box-shadow:inset 0 0 0 2px #66e4ff}
+.chip.max{box-shadow:inset 0 0 0 2px #ff9a54}
+.chip.min:before,.chip.max:before{content:"";position:absolute;pointer-events:none}
+.chip.min:before{left:0;bottom:0;border-bottom:7px solid #66e4ff;border-right:7px solid transparent}
+.chip.max:before{right:0;top:0;border-top:7px solid #ff9a54;border-left:7px solid transparent}
+.compact .boardhead .stats{flex-shrink:1}
 .chip[aria-pressed=true]{box-shadow:inset 0 0 0 2px white,inset 0 0 0 3px #162834}
 .compact .details{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
 .compact .boardhead{flex-wrap:wrap}
@@ -382,29 +395,26 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       const chips = state.attributes.chips.map(chip => ({ ...chip, id: String(chip.id), temperature: finiteTemperature(chip.temperature) }));
       const reference = median(chips.map(chip => chip.temperature));
       const values = chips.map(chip => finiteTemperature(chip[this._metric])).filter(value => value !== null);
-      const fmt = value => formatReading(value, this._metric);
+      const bounds = values.length ? {min: Math.min(...values), max: Math.max(...values)} : null;
       const slot = state.attributes.slot;
       const boardHead = this._node("div", "boardhead");
       const boardName = this._node("div", "boardname", cfg.auto_discover && state.attributes.friendly_name ? state.attributes.friendly_name : `Board · Slot ${slot ?? "?"}`);
       boardName.title = boardName.textContent;
       boardHead.append(boardName);
-      const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-      boardHead.append(this._node("div", "stats", values.length
-        ? `min ${fmt(Math.min(...values))} · avg ${formatReading(mean, this._metric, true)} · max ${fmt(Math.max(...values))} · ${values.length}/${chips.length}`
-        : "No readings"));
       board.append(boardHead);
       hasRawTelemetry ||= chips.some(chip => Object.hasOwn(chip, "voltage_raw") || Object.hasOwn(chip, "frequency_raw"));
       let placement;
       try { placement = boardPlacement(chips, cfg, slot); }
       catch (error) { board.append(this._node("div", "message", error.message)); continue; }
       board.append(this._node("div", "placement", placement.kind));
-      const grid = this._grid(placement.cells, placement.columns, reference, slot, details, placement.spacerRows);
+      const grid = this._grid(placement.cells, placement.columns, reference, slot, details, bounds, placement.spacerRows);
       board.append(grid);
       if (placement.remaining.length) {
         board.append(this._node("div", "placement", "Chips outside the specified layout — check their placement"));
         const extra = placement.remaining.map((chip, index) => ({ ...chip, row: Math.floor(index / cfg.columns), column: index % cfg.columns }));
-        board.append(this._grid(extra, cfg.columns, reference, slot, details));
+        board.append(this._grid(extra, cfg.columns, reference, slot, details, bounds));
       }
+      boardHead.append(this._stats(board, values, chips.length, bounds));
       if (state.attributes.updated_at) {
         const date = new Date(state.attributes.updated_at);
         if (!Number.isNaN(date.valueOf())) board.append(this._node("div", "note updated", `Chip data: ${date.toLocaleString("en-GB")}`));
@@ -433,7 +443,48 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     card.append(disclosure);
     columns.scrollLeft = scrollLeft;
   }
-  _grid(cells, columns, reference, slot, details, spacerRows = []) {
+  _stats(board, values, count, bounds) {
+    const stats = this._node("div", "stats");
+    if (!bounds) {
+      stats.textContent = "No readings";
+      return stats;
+    }
+    const key = this._metric;
+    const available = `${values.length}/${count}`;
+    if (bounds.min === bounds.max) {
+      const label = values.length === 1 ? "Single reading" : "All equal";
+      stats.textContent = `${label} · ${formatReading(bounds.min, key)} · ${available}`;
+      return stats;
+    }
+    const jump = kind => {
+      const matches = board.querySelectorAll(".chip." + kind);
+      const button = this._node("button", "jump " + kind);
+      const arrow = kind === "min" ? "▼" : "▲";
+      const value = formatReading(bounds[kind], key);
+      let index = 0;
+      const update = () => {
+        const id = matches[index].querySelector(".chipid").textContent;
+        const suffix = matches.length > 1 ? ` (${index + 1}/${matches.length})` : "";
+        button.textContent = `${arrow} ${kind} ${value} · ${id}${suffix}`;
+      };
+      button.type = "button";
+      button.title = "Select chip with board " + kind + "imum. Repeat to cycle through ties.";
+      update();
+      button.onclick = () => {
+        const target = matches[index];
+        update();
+        target.click();
+        target.scrollIntoView?.({block: "nearest", inline: "nearest"});
+        index = (index + 1) % matches.length;
+      };
+      return button;
+    };
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    stats.append(jump("min"), this._node("span", "", "avg " + formatReading(mean, key, true)),
+      jump("max"), this._node("span", "", available));
+    return stats;
+  }
+  _grid(cells, columns, reference, slot, details, bounds, spacerRows = []) {
     const physical = this._config.layout === "m60vk2a";
     const scroll = this._node("div", physical ? "scroll physical" : "scroll"), grid = this._node("div", "grid");
     grid.style.gridTemplateColumns = `repeat(${columns}, minmax(${physical ? "0" : "46px"}, 1fr))`;
@@ -465,6 +516,11 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       const delta = temperature === null || reference === null ? "—" : `${temperature - reference >= 0 ? "+" : ""}${(temperature - reference).toFixed(1)}°C`;
       const telemetry = chipDetails(chip);
       cell.title = `Slot ${slot} · ${chip.id}${chip.pcbLabel ? ` · assumed PCB ${chip.pcbLabel}` : ""} · ${tempText} · Δ ${delta}${telemetry ? ` · ${telemetry}` : ""}`;
+      if (bounds && bounds.min !== bounds.max && (value === bounds.min || value === bounds.max)) {
+        const kind = value === bounds.min ? "min" : "max";
+        cell.classList.add(kind);
+        cell.title += ` · Board ${kind}imum (${metrics.get(key)})`;
+      }
       cell.setAttribute("aria-label", cell.title);
       cell.onclick = () => {
         this.shadowRoot.querySelector('.chip[aria-pressed="true"]')?.removeAttribute("aria-pressed");

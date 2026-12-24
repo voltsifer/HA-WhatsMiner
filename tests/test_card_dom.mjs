@@ -327,3 +327,48 @@ test('All chip metrics are selectable with correct units, missing values and sha
   const empty = autoCard({'sensor.b':b}, {metric:'voltage_raw'}).shadowRoot;
   assert.match(empty.querySelector('.legend').textContent, /No data/);
 });
+
+test('Board extrema exclude missing samples, cycle ties and change with the metric', () => {
+  const root = makeCard([
+    {id:'C0', temperature:65, errors:10},
+    {id:'C1', temperature:65, errors:0},
+    {id:'C2', temperature:80, errors:1},
+    {id:'C3', temperature:null, errors:null},
+  ], {layouts: {'0': [['C0','C1','C3']]}}).shadowRoot;
+  assert.equal(root.querySelectorAll('.chip.min').length, 2);
+  assert.equal(root.querySelector('.chip.max .chipid').textContent, 'C2');
+  const min = root.querySelector('.jump.min');
+  min.click();
+  assert.match(root.querySelector('.details').textContent, /C0.*Board minimum/);
+  min.click();
+  assert.match(root.querySelector('.details').textContent, /C1.*Board minimum/);
+  root.querySelector('.jump.max').click();
+  assert.match(root.querySelector('.details').textContent, /C2.*Board maximum/);
+  const select = root.querySelector('.metric');
+  select.value = 'errors';
+  select.dispatchEvent(new win.Event('change'));
+  assert.equal(root.querySelector('.chip.min .chipid').textContent, 'C1');
+  assert.equal(root.querySelector('.chip.max .chipid').textContent, 'C0');
+  assert.match(root.querySelector('.jump.min').textContent, /min 0/);
+});
+
+test('Uniform, single and empty readings do not flood maps with markers', () => {
+  for (const [temps, summary] of [[[0,0], /All equal/], [[1,null], /Single reading/], [[null,null], /No readings/]]) {
+    const root = makeCard(temps.map((temperature, i) => ({id:'C'+i,temperature}))).shadowRoot;
+    assert.equal(root.querySelectorAll('.min, .max').length, 0);
+    assert.match(root.querySelector('.stats').textContent, summary);
+  }
+});
+
+test('Extremes are independent per board and use displayed PCB labels', () => {
+  const states = {};
+  for (const slot of [0,1]) {
+    const state = minerMap('test', slot);
+    state.attributes.chips = [{id:'C0',temperature:50+slot*20},{id:'C1',temperature:51+slot*20}];
+    states['sensor.map'+slot] = state;
+  }
+  const root = autoCard(states,{layout:'m60vk2a'}).shadowRoot;
+  assert.equal(root.querySelectorAll('.chip.max').length, 2);
+  assert.match(root.querySelectorAll('.jump.min')[1].textContent,/70.0°.*U1/);
+  assert.match(root.querySelector('.jump.max').textContent,/51.0°.*U2/);
+});

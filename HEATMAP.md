@@ -24,6 +24,10 @@ layout: m60vk2a
 
 Each discovered miner gets its own column in the all-boards view, including when you specify multiple entities carrying miner_host. Older maps without host metadata stay together. Scroll sideways to reach additional miners or select one in the header. Labels and numeric values are visible by default. On narrow cards, scroll within a board to read all values. **Fit board** switches to a color-only M60VK2A overview. **Show labels** restores the readings. Tap a cell for its full telemetry. The layout is an unverified reconstruction.
 
+### Find the lowest and highest readings
+
+Each board marks its own minimum in cyan (lower left) and maximum in orange (upper right) for the selected metric. Tap **min** or **max** to select the chip and bring it into view. Repeated taps cycle through equal readings. Rankings use the original values before display rounding. Missing samples are excluded. Single readings and uniform boards show a summary without highlighting the entire board. In temperature deviation mode the same chips remain the lowest and highest.
+
 ### Metric selector
 
 The selector changes chip readings, colors, board statistics and the legend together. The small miner buttons always show peak temperature. Use an optional `metric` setting for the initial selection:
