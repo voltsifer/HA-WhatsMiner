@@ -235,3 +235,43 @@ test('Compact sizing can be disabled without changing chip identity or telemetry
     assert.throws(() => card.setConfig({entity: id, layout: 'm60vk2a', compact}), /compact must be true or false/);
   }
 });
+
+function minerMap(host, slot) {
+  const state = boardState(slot);
+  state.attributes.miner_host = host;
+  return state;
+}
+
+test('Two miners grow to three, retain selection, then recover from removal', () => {
+  const states = {'sensor.renamed': minerMap('miner-1', 0), 'sensor.two': minerMap('miner-2', 0)};
+  const card = autoCard(states, {});
+  const root = card.shadowRoot;
+  const tabs = () => root.querySelectorAll('.miner');
+  assert.equal(tabs().length, 3);
+  tabs()[1].click();
+  assert.equal(root.querySelectorAll('.chip').length, 172);
+  const expanded = {...states, 'sensor.third': minerMap('miner-3', 0)};
+  card.hass = {states: expanded};
+  assert.equal(tabs().length, 4);
+  assert.match(root.querySelector('.miner[aria-pressed=true]').textContent, /miner-1/);
+  card.hass = {states: {...expanded, 'sensor.renamed': {state: 'unavailable', attributes: {}}}};
+  assert.equal(root.querySelectorAll('.chip').length, 0);
+  assert.match(tabs()[1].textContent, /0\/1 reporting/);
+  delete expanded['sensor.renamed'];
+  card.hass = {states: expanded};
+  assert.equal(root.querySelectorAll('.chip').length, 344);
+});
+
+test('Host uses exact metadata and unrelated changes keep chip nodes intact', () => {
+  const states = {'sensor.renamed': minerMap('Miner', 1), 'sensor.other': minerMap('miner2', 2)};
+  const card = autoCard(states, {host: 'miner'});
+  const root = card.shadowRoot;
+  assert.equal(root.querySelectorAll('.board').length, 1);
+  const first = root.querySelector('.chip');
+  first.click();
+  card.hass = {states: {...states, 'sensor.other': minerMap('miner2', 2)}};
+  assert.equal(first, root.querySelector('.chip'));
+  assert.equal(first.getAttribute('aria-pressed'), 'true');
+  assert.throws(() => card.setConfig({entity: id, host: 'miner'}));
+  assert.throws(() => card.setConfig({host: '  '}));
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Load the local heatmap module automatically when the HA frontend is ready.
+- Expose miner_host on web board maps, add a host filter and multi-miner selector with peak temperature.
+- Fit the M60VK2A overview to narrow cards, with optional scrolling labels and inline chip details. Preserve existing explicit sensor configurations.
+
 ## 0.7.0
 
 - Add an opt-in daily schedule directly to the existing device control options: two local-time pauses, defaulting to 07:00-09:00 and 17:00-20:00, without helpers or blueprints.
