@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Group boards in side-by-side miner columns, with scrolling on narrower cards. Show numeric readings by default.
+- Select any of the eleven supported chip metrics. Use a shared range across visible boards and distinguish absent samples from zero.
+
 ## 0.7.1
 
 - Load the local heatmap module automatically when the HA frontend is ready.

@@ -1,4 +1,4 @@
-/* HA-WhatsMiner 0.7.1 — dependency-free Lovelace card. MIT. */
+/* HA-WhatsMiner 0.7.2 — dependency-free Lovelace card. MIT. */
 export function finiteTemperature(value) {
   if (value === null || value === undefined || typeof value === "boolean" || value === "") return null;
   const number = Number(value);
@@ -11,6 +11,33 @@ const chipDetailFields = [
   ["x", "x (first)"], ["x_secondary", "x (second)"], ["repeat", "Repeat"],
   ["pct", "pct (first, %)"], ["pct_secondary", "pct (second, %)"],
 ];
+
+const metrics = new Map([["temperature", "Temperature"], ...chipDetailFields]);
+
+function formatReading(value, key, average = false) {
+  if (value === null) return "—";
+  if (key === "temperature") return `${value.toFixed(1)}°`;
+  const text = average ? String(Number(value.toFixed(2))) : String(value);
+  return key === "pct" || key === "pct_secondary" ? text + "%" : text;
+}
+
+// One scale for all visible boards. Missing samples never set an endpoint.
+function metricScale(ids, states, key, config) {
+  if (key === "temperature") return [config.min_temperature, config.max_temperature];
+  let low = Infinity, high = -Infinity;
+  for (const id of ids) {
+    const state = states[id];
+    const chips = state?.attributes?.chips;
+    if (state?.state === "unavailable" || !Array.isArray(chips)) continue;
+    for (const chip of chips) {
+      const n = finiteTemperature(chip[key]);
+      if (n === null) continue;
+      low = Math.min(low, n);
+      high = Math.max(high, n);
+    }
+  }
+  return high === -Infinity ? [null, null] : [low, high];
+}
 
 export function chipDetails(chip) {
   return chipDetailFields.filter(([key]) => Object.hasOwn(chip, key)).map(([key, label]) => {
@@ -120,23 +147,30 @@ const fleetCss = `
 .compact .details{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
 .compact .boardhead{flex-wrap:wrap}
 .compact .stats{white-space:normal}
-.physical .grid{min-width:880px}
-.compact .physical .grid{min-width:748px}
+.columns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min(100%,660px),1fr);
+ gap:14px;overflow-x:auto;align-items:start;padding-bottom:5px}
+.columns>.boards{min-width:0;margin:0}
+.columns>.boards+ .boards{position:relative}
+.columns>.boards+ .boards:before{content:"";position:absolute;left:-7px;top:8px;bottom:0;border-left:1px solid var(--divider-color,#40516a)}
+.host{font-size:14px;font-weight:650;letter-spacing:.02em;overflow-wrap:anywhere;padding-top:8px}
+.metric{font:inherit;font-size:13px;border:1px solid var(--divider-color,#40516a);
+ border-radius:8px;padding:6px 9px;color:inherit;background:var(--card-background-color,#172432);max-width:100%}
+.modes{align-items:center;min-width:0}
+.physical .grid{min-width:var(--map-width,880px)}
+.compact .physical .grid{min-width:var(--map-width,660px)}
+.compact .physical .temp{font-size:10px;line-height:12px;letter-spacing:-.25px}
 .scroll{overscroll-behavior-x:contain}
 ha-card{container-type:inline-size}
-.zoom{display:none}
-@container(max-width:879px){
- .zoom{display:inline-block}
- .overview .physical .grid{min-width:0;gap:2px}
- .overview .physical .chip span{display:none}
- .overview .physical .chip{border-radius:3px}
-}
+.overview .physical .grid{min-width:0;gap:2px}
+.overview .physical .chip span{display:none}
+.overview .physical .chip{border-radius:3px}
+.bar.flat{background:#187b71}
 @container(max-width:500px){
  .miner{flex:1 1 124px}
  .compact .boardname{flex-basis:100%}
  .compact .mode{min-height:34px}
  .compact .physical .chipid{font-size:9px}
- .compact .physical .temp{font-size:11px}
+ .compact .physical .temp{font-size:10px}
  .compact .physical .chip{height:var(--chip-height)}
  .compact .physical{--chip-height:34px}
 }
@@ -164,6 +198,10 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     if (config.host !== undefined && (!normalizeHost(config.host) || !autoDiscover)) {
       throw new Error("Use host with automatic discovery and a non-empty host name or IP address");
     }
+    this._metric = config.metric ?? "temperature";
+    if (!metrics.has(this._metric)) throw new Error("Unknown metric. Choose " + [...metrics.keys()].join(", "));
+    this._mode = "absolute";
+    this._zoomed = true;
     this._host = normalizeHost(config.host);
     this._selected = "";
     this._hosts = new Map();
@@ -192,7 +230,13 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
   }
   _entityIds() {
     if (!this._config || !this._hass) return [];
-    if (!this._config.auto_discover) return this._config.entities;
+    if (!this._config.auto_discover) {
+      for (const id of this._config.entities) {
+        const host = normalizeHost(this._hass.states[id]?.attributes?.miner_host);
+        if (host) this._hosts.set(id, host);
+      }
+      return this._config.entities;
+    }
     const states = this._hass.states;
     for (const id in states) {
       if (!id.startsWith("sensor.")) continue;
@@ -214,7 +258,6 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
         || states[a].attributes.slot - states[b].attributes.slot || a.localeCompare(b));
   }
   _fleet(card, ids) {
-    if (!this._config.auto_discover || this._host) return ids;
     const groups = new Map();
     for (const id of ids) {
       const host = this._hosts.get(id) || "?";
@@ -222,7 +265,7 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       groups.get(host).push(id);
     }
     if (!groups.has(this._selected)) this._selected = "";
-    if (groups.size < 2) return ids;
+    if (groups.size < 2) return groups;
     const nav = this._node("div", "fleet");
     const option = (host, label, summary) => {
       const button = this._node("button", "miner");
@@ -245,11 +288,11 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
           if (value !== null) peak = Math.max(peak, value);
         }
       }
-      const max = Number.isFinite(peak) ? `max ${peak.toFixed(1)}°C` : "no temperature";
+      const max = Number.isFinite(peak) ? `T max ${peak.toFixed(1)}°C` : "no temperature";
       option(host, host === "?" ? "Other maps" : host, `${live}/${boards.length} reporting · ${max}`);
     }
     card.append(nav);
-    return groups.get(this._selected) || ids;
+    return this._selected ? new Map([[this._selected, groups.get(this._selected)]]) : groups;
   }
   getCardSize() { return 5; }
   getGridOptions() { return { columns: "full", rows: "auto", min_columns: 6 }; }
@@ -263,15 +306,34 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     if (!this._config || !this._hass) return;
     const cfg = this._config;
     const root = this.shadowRoot;
+    const oldColumns = root.querySelector(".columns");
+    const scrollLeft = oldColumns?.dataset.selection === this._selected ? oldColumns.scrollLeft : 0;
     root.replaceChildren();
     const style = this._node("style"); style.textContent = css + compactCss + fleetCss; root.append(style);
     const card = this._node("ha-card", cfg.compact ? "compact" : ""); root.append(card);
     if (cfg.demo) card.append(this._node("div", "demo", "DEMO · synthetic data, no miner connection"));
     const header = this._node("header");
     const heading = this._node("div"); heading.append(this._node("div", "title", cfg.title || "HA-WhatsMiner · chip heatmap"));
-    heading.append(this._node("div", "subtitle", "Individual chip temperatures · °C")); header.append(heading);
+    heading.append(this._node("div", "subtitle", metrics.get(this._metric))); header.append(heading);
     const modes = this._node("div", "modes");
-    for (const [value, label] of [["absolute", "Temperature"], ["delta", "Δ from median"]]) {
+    const select = this._node("select", "metric");
+    select.setAttribute("aria-label", "Chip metric");
+    for (const [key, label] of metrics) {
+      const option = this._node("option", "", label);
+      option.value = key;
+      select.append(option);
+    }
+    select.value = this._metric;
+    select.onchange = () => {
+      this._metric = select.value;
+      this._mode = "absolute";
+      this._render();
+      this.shadowRoot.querySelector(".metric").focus();
+    };
+    modes.append(select);
+    const isTemp = this._metric === "temperature";
+    const choices = isTemp ? [["absolute", "°C"], ["delta", "Δ from median"]] : [];
+    for (const [value, label] of choices) {
       const button = this._node("button", `mode ${this._mode === value ? "active" : ""}`, label);
       button.type = "button"; button.setAttribute("aria-pressed", String(this._mode === value));
       button.onclick = () => { this._mode = value; this._render(); };
@@ -290,15 +352,27 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     }
     header.append(modes); card.append(header);
     const details = this._node("div", "details", "Select a chip to view its temperature, median deviation and available telemetry.");
-    const entities = this._fleet(card, ids);
-    card.style.setProperty("--heatmap-total-rows", String(Math.max(8, entities.length * 8)));
+    const groups = this._fleet(card, ids);
+    const entities = [...groups.values()].flat();
+    this._scale = metricScale(entities, this._hass.states, this._metric, cfg);
+    const depth = Math.max(1, ...[...groups.values()].map(group => group.length));
+    card.style.setProperty("--heatmap-total-rows", String(depth * 8));
     if (cfg.layout === "m60vk2a") card.append(this._node("div", "mapping-warning", "M60VK2A · Unverified mapping: WEB Cn → PCB U(n+1). U labels and some positions are assumed."));
-    const boards = this._node("div", "boards"); card.append(boards);
+    const columns = this._node("div", "columns");
+    columns.dataset.selection = this._selected;
+    card.append(columns);
+    const byId = new Map();
+    for (const [host, columnIds] of groups) {
+      const boards = this._node("div", "boards");
+      if (host !== "?" || groups.size > 1) boards.append(this._node("div", "host", host === "?" ? "Other maps" : host));
+      columns.append(boards);
+      for (const id of columnIds) byId.set(id, boards);
+    }
     let hasRawTelemetry = false;
     if (!entities.length) card.append(this._node("div", "message", "No web chip maps found. Enable web chip data in HA-WhatsMiner and check that Board N web chip map sensors are enabled and available."));
     for (const id of entities) {
       const state = this._hass.states[id];
-      const board = this._node("section", "board"); boards.append(board);
+      const board = this._node("section", "board"); byId.get(id).append(board);
       if (!state) {
         board.append(this._node("div", "message", `${id}: entity does not exist. Replace example entity IDs with actual Board N web chip map sensors, or remove entity/entities and use auto_discover: true.`)); continue;
       }
@@ -306,14 +380,18 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
         board.append(this._node("div", "message", `${id}: no fresh chip data`)); continue;
       }
       const chips = state.attributes.chips.map(chip => ({ ...chip, id: String(chip.id), temperature: finiteTemperature(chip.temperature) }));
-      const values = chips.map(chip => chip.temperature).filter(value => value !== null);
-      const reference = median(values);
+      const reference = median(chips.map(chip => chip.temperature));
+      const values = chips.map(chip => finiteTemperature(chip[this._metric])).filter(value => value !== null);
+      const fmt = value => formatReading(value, this._metric);
       const slot = state.attributes.slot;
       const boardHead = this._node("div", "boardhead");
       const boardName = this._node("div", "boardname", cfg.auto_discover && state.attributes.friendly_name ? state.attributes.friendly_name : `Board · Slot ${slot ?? "?"}`);
       boardName.title = boardName.textContent;
       boardHead.append(boardName);
-      boardHead.append(this._node("div", "stats", values.length ? `min ${Math.min(...values).toFixed(1)}° · avg ${(values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)}° · max ${Math.max(...values).toFixed(1)}° · ${values.length}/${chips.length}` : "No readings"));
+      const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+      boardHead.append(this._node("div", "stats", values.length
+        ? `min ${fmt(Math.min(...values))} · avg ${formatReading(mean, this._metric, true)} · max ${fmt(Math.max(...values))} · ${values.length}/${chips.length}`
+        : "No readings"));
       board.append(boardHead);
       hasRawTelemetry ||= chips.some(chip => Object.hasOwn(chip, "voltage_raw") || Object.hasOwn(chip, "frequency_raw"));
       let placement;
@@ -333,9 +411,16 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       }
     }
     const legend = this._node("div", "legend");
-    const left = this._mode === "absolute" ? `${cfg.min_temperature}°C` : "−15°C";
-    const right = this._mode === "absolute" ? `${cfg.max_temperature}°C` : "+15°C";
-    legend.append(this._node("span", "", left), this._node("div", `bar ${this._mode === "delta" ? "delta" : ""}`), this._node("span", "", right), this._node("span", "", "▨ No reading"));
+    const [low, high] = this._scale;
+    const delta = this._mode === "delta";
+    const label = n => isTemp ? n + "°C" : formatReading(n, this._metric);
+    legend.append(this._node("strong", "", metrics.get(this._metric)));
+    if (low !== null) {
+      legend.append(this._node("span", "", delta ? "−15°C" : label(low)),
+        this._node("div", "bar" + (delta ? " delta" : low === high ? " flat" : "")),
+        this._node("span", "", delta ? "+15°C" : label(high)));
+    } else legend.append(this._node("span", "", "No data for this metric"));
+    legend.append(this._node("span", "", "▨ No reading"));
     card.append(legend, details);
     const disclosure = this._node("details", "disclosure");
     disclosure.append(this._node("summary", "", "Layout and telemetry notes"));
@@ -346,6 +431,7 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     if (hasRawTelemetry) disclosure.append(this._node("div", "note", "Voltage and frequency retain raw firmware values; their units/scales are unverified. Counters are snapshots; pct/x meanings are firmware-specific."));
     disclosure.append(this._node("div", "note", "The color scale compares readings; it is not a temperature limit. Check the placement label before interpreting neighboring cells as physical neighbors."));
     card.append(disclosure);
+    columns.scrollLeft = scrollLeft;
   }
   _grid(cells, columns, reference, slot, details, spacerRows = []) {
     const physical = this._config.layout === "m60vk2a";
@@ -356,16 +442,27 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
       grid.style.gridTemplateRows = Array.from({ length: rows }, (_, row) =>
         spacerRows.includes(row) ? "var(--board-gap)" : "var(--chip-height)").join(" ");
     }
+    const [low, high] = this._scale;
+    const key = this._metric;
+    const readings = cells.map(chip => finiteTemperature(chip[key]));
+    const digits = readings.reduce((max, value) => Math.max(max, formatReading(value, key).length), 0);
+    const width = this._config.compact
+      ? (key === "temperature" && digits <= 5 ? 30 : Math.max(30, digits * 7 + 5))
+      : Math.max(46, digits * 8 + 6);
+    if (physical) grid.style.setProperty("--map-width", Math.ceil(columns * width) + "px");
+    else grid.style.minWidth = Math.ceil(columns * (width + 5)) + "px";
     scroll.append(grid);
-    for (const chip of cells) {
-      const value = finiteTemperature(chip.temperature);
-      const tempText = value === null ? "—" : `${value.toFixed(1)}°`;
+    for (const [index, chip] of cells.entries()) {
+      const value = readings[index];
+      const temperature = finiteTemperature(chip.temperature);
+      const tempText = formatReading(temperature, "temperature");
       const cell = this._node("button", `chip ${value === null ? "missing" : ""}`);
       cell.type = "button";
       cell.style.gridRow = String(chip.row + 1); cell.style.gridColumn = String(chip.column + 1);
-      cell.style.background = chipColor(value, this._config.min_temperature, this._config.max_temperature, this._mode, reference);
-      cell.append(this._node("span", "chipid", chip.pcbLabel || chip.id), this._node("span", "temp", tempText));
-      const delta = value === null || reference === null ? "—" : `${value - reference >= 0 ? "+" : ""}${(value - reference).toFixed(1)}°C`;
+      cell.style.background = value !== null && low === high ? "#187b71"
+        : chipColor(value, low, high, this._mode, reference);
+      cell.append(this._node("span", "chipid", chip.pcbLabel || chip.id), this._node("span", "temp", formatReading(value, key)));
+      const delta = temperature === null || reference === null ? "—" : `${temperature - reference >= 0 ? "+" : ""}${(temperature - reference).toFixed(1)}°C`;
       const telemetry = chipDetails(chip);
       cell.title = `Slot ${slot} · ${chip.id}${chip.pcbLabel ? ` · assumed PCB ${chip.pcbLabel}` : ""} · ${tempText} · Δ ${delta}${telemetry ? ` · ${telemetry}` : ""}`;
       cell.setAttribute("aria-label", cell.title);

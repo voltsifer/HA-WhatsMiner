@@ -22,7 +22,19 @@ host: "192.0.2.10"
 layout: m60vk2a
 ```
 
-On narrow cards the M60VK2A overview fits all columns. Select **Show labels** to scroll through readings and **Fit board** to return. Tap a cell for details under its board. The layout is an unverified reconstruction.
+Each discovered miner gets its own column in the all-boards view, including when you specify multiple entities carrying miner_host. Older maps without host metadata stay together. Scroll sideways to reach additional miners or select one in the header. Labels and numeric values are visible by default. On narrow cards, scroll within a board to read all values. **Fit board** switches to a color-only M60VK2A overview. **Show labels** restores the readings. Tap a cell for its full telemetry. The layout is an unverified reconstruction.
+
+### Metric selector
+
+The selector changes chip readings, colors, board statistics and the legend together. The small miner buttons always show peak temperature. Use an optional `metric` setting for the initial selection:
+
+```yaml
+type: custom:ha-whatsminer-heatmap-card
+layout: m60vk2a
+metric: errors
+```
+
+Supported keys are `temperature` (default), `frequency_raw`, `voltage_raw`, `nonce`, `errors`, `crc_errors`, `x`, `x_secondary`, `repeat`, `pct`, and `pct_secondary`. Availability depends on firmware. Missing readings use a striped cell and a dash. Zero is a valid sample. The temperature delta toggle changes colors relative to each board's median while retaining the temperature labels. Other metrics use one observed min/max range across the visible boards, recomputed on selection changes. Identical values use a single color. Colors indicate relative magnitude, not severity. Raw frequency and voltage have no assumed conversion.
 
 Optional settings for automatic discovery:
 
@@ -53,7 +65,7 @@ This explicit example requires replacing its placeholder. Find the actual IDs un
 
 ## Display
 
-- Chip label and temperature. The M60VK2A preset shows only `U1…U172` on its cells; other layouts show source IDs.
+- Chip label and selected reading. The M60VK2A preset shows only `U1…U172` on its cells; other layouts show source IDs.
 - Board minimum, average, maximum and available reading count.
 - Selected chip details, including deviation from its board median and available frequency/voltage raw values, nonce/error/CRC/repeat snapshots, and both x/pct values. Hover or select a chip to inspect them; the color scale still represents temperature.
 - A switch between absolute temperature and median deviation. The deviation scale is fixed at −15 to +15°C.
@@ -108,7 +120,7 @@ The orientation follows the supplied board photographs: **power contacts on the 
 
 **The mapping from WEB IDs `C0…C171` to PCB labels `U1…U172` is unverified.** The preset currently assumes `Cn → U(n+1)`. It keeps a visible warning, and any PCB labels it shows are assumed labels. The temperature and other telemetry still come from the source `C…` records; the assumption affects their placement. Verify this correspondence before using a cell to locate a physical chip.
 
-Since version 0.5.4, M60VK2A cells show only the `U…` label and temperature, without a second `C…` label. Hover or select a chip to see its original WEB `C…` ID, assumed PCB label and available telemetry. Removing the duplicate cell label does not verify the numbering correspondence or change the source data.
+Since version 0.5.4, M60VK2A cells show only the `U…` label and selected reading, without a second `C…` label. Hover or select a chip to see its original WEB `C…` ID, assumed PCB label and available telemetry. Removing the duplicate cell label does not verify the numbering correspondence or change the source data.
 
 This is not a manufacturer schematic or an automatically detected board profile. No supplied photographs or board serial numbers are distributed with the preset. Selecting `layout: m60vk2a` applies it to all board maps in that card. If automatic discovery would include miners with different board models, use explicit entity selection instead.
 

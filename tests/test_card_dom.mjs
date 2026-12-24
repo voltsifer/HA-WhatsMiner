@@ -275,3 +275,55 @@ test('Host uses exact metadata and unrelated changes keep chip nodes intact', ()
   assert.throws(() => card.setConfig({entity: id, host: 'miner'}));
   assert.throws(() => card.setConfig({host: '  '}));
 });
+
+test('Default labels and one column per miner for discovered and explicit boards', () => {
+  const states = {};
+  for (const host of ['a','b','c']) {
+    for (let slot = 0; slot < 3; slot++) {
+      const board = minerMap(host, slot);
+      board.attributes.chips = [{id:'C0', temperature:73}];
+      states['sensor.' + host + slot] = board;
+    }
+  }
+  for (const config of [{}, {entities: Object.keys(states)}]) {
+    const root = autoCard(states, config).shadowRoot;
+    assert.equal(root.querySelectorAll('.columns > .boards').length, 3);
+    for (const column of root.querySelectorAll('.boards')) {
+      assert.equal(column.querySelectorAll('.board').length, 3);
+    }
+    assert.equal(root.querySelector('.temp').textContent, '73.0°');
+    root.querySelectorAll('.miner')[2].click();
+    assert.equal(root.querySelectorAll('.boards').length, 1);
+    assert.equal(root.querySelector('.host').textContent, 'b');
+  }
+  const compact = autoCard({'sensor.zero': states['sensor.a0']}, {layout:'m60vk2a'}).shadowRoot;
+  assert.equal(compact.querySelector('.overview'), null);
+  compact.querySelector('.zoom').click();
+  assert.ok(compact.querySelector('.overview'));
+});
+
+test('All chip metrics are selectable with correct units, missing values and shared scale', () => {
+  const fields = ['frequency_raw','voltage_raw','nonce','errors','crc_errors','x','x_secondary','repeat','pct','pct_secondary'];
+  const values = Object.fromEntries(fields.map(key => [key, 0]));
+  const a = minerMap('a', 0), b = minerMap('b', 0);
+  a.attributes.chips = [{id:'C0',temperature:70,...values}, {id:'C1',temperature:71}];
+  b.attributes.chips = [{id:'C0',temperature:73,errors:17}];
+  const root = autoCard({'sensor.a':a,'sensor.b':b}, {}).shadowRoot;
+  for (const key of fields) {
+    const select = root.querySelector('.metric');
+    select.value = key;
+    select.dispatchEvent(new win.Event('change'));
+    assert.equal(root.querySelector('.temp').textContent, key.startsWith('pct') ? '0%' : '0');
+    assert.equal(root.querySelectorAll('.temp')[1].textContent, '—');
+    assert.ok(!root.querySelector('.stats').textContent.includes('°'));
+    if (key === 'errors') {
+      assert.match(root.querySelector('.legend').textContent, /17/);
+      assert.notEqual(root.querySelector('.chip').style.background, root.querySelectorAll('.chip')[2].style.background);
+      root.querySelector('.chip').click();
+      assert.match(root.querySelector('.details').textContent, /70.0°.*Errors: 0/);
+    } else assert.ok(root.querySelector('.bar.flat'));
+  }
+  assert.throws(() => autoCard({}, {metric:'password'}), /Unknown metric/);
+  const empty = autoCard({'sensor.b':b}, {metric:'voltage_raw'}).shadowRoot;
+  assert.match(empty.querySelector('.legend').textContent, /No data/);
+});
