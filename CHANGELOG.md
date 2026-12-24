@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- Version the automatic HeatMap module URL from the installed manifest. Expose the active card version and warn when another version registered first.
+
 ## 0.7.3
 
 - Mark per-board minima and maxima for each chip metric. Select an extreme in the board header to locate a chip and cycle through ties.
