@@ -77,7 +77,18 @@ class TestHomeAssistant(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(component, "frontend")
             with patch("homeassistant.components.frontend.add_extra_js_url") as add_module:
                 await register(hass, component)
-                add_module.assert_called_once_with(self.hass, CARD_URL)
+                import json
+                root = Path(__file__).resolve().parents[1] / "custom_components" / DOMAIN
+                version = json.loads((root / "manifest.json").read_text())["version"]
+                add_module.assert_called_once_with(self.hass, f"{CARD_URL}?v={version}")
+                js = (root / "www" / "ha-whatsminer-heatmap-card.js").read_text()
+                self.assertIn(f'cardVersion() {{ return "{version}"; }}', js)
+                add_module.reset_mock()
+                with patch("custom_components.whatsminer_local.async_get_integration",
+                           new_callable=AsyncMock) as lookup:
+                    lookup.return_value.version = "1.2.3"
+                    await register(hass, component)
+                    add_module.assert_called_once_with(self.hass, f"{CARD_URL}?v=1.2.3")
 
     async def test_readonly_lifecycle(self):
         entry = await self.add_entry()

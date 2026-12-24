@@ -1,4 +1,4 @@
-/* HA-WhatsMiner 0.7.3 — dependency-free Lovelace card. MIT. */
+/* HA-WhatsMiner 0.7.4 — dependency-free Lovelace card. MIT. */
 export function finiteTemperature(value) {
   if (value === null || value === undefined || typeof value === "boolean" || value === "") return null;
   const number = Number(value);
@@ -194,6 +194,7 @@ function normalizeHost(value) {
 }
 
 export class HAWhatsminerHeatmapCard extends HTMLElement {
+  static get cardVersion() { return "0.7.4"; }
   constructor() { super(); this.attachShadow({ mode: "open" }); this._mode = "absolute"; }
   static getStubConfig() {
     return { auto_discover: true, columns: 14, min_temperature: 60, max_temperature: 100 };
@@ -534,6 +535,11 @@ export class HAWhatsminerHeatmapCard extends HTMLElement {
     return scroll;
   }
 }
-if (!customElements.get("ha-whatsminer-heatmap-card")) customElements.define("ha-whatsminer-heatmap-card", HAWhatsminerHeatmapCard);
+const registeredCard = customElements.get("ha-whatsminer-heatmap-card");
+if (!registeredCard) {
+  customElements.define("ha-whatsminer-heatmap-card", HAWhatsminerHeatmapCard);
+} else if (registeredCard.cardVersion !== HAWhatsminerHeatmapCard.cardVersion) {
+  console.warn("HA-WhatsMiner: another HeatMap version loaded first. Check manual dashboard resources and reload the page.");
+}
 window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-whatsminer-heatmap-card")) window.customCards.push({ type: "ha-whatsminer-heatmap-card", name: "HA-WhatsMiner HeatMap", description: "Individual chip temperatures from the web interface" });

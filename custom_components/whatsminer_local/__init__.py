@@ -5,6 +5,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_when_setup
 
 from .const import CARD_URL, DOMAIN, LEGACY_WEB_OPTIONS, CONF_CONTROL, SCHEDULE_KEYS
@@ -31,7 +32,10 @@ async def _register_heatmap(hass: HomeAssistant, _component: str) -> None:
     """Load the module once per HA startup, independent of miner count."""
     from homeassistant.components.frontend import add_extra_js_url
 
-    add_extra_js_url(hass, CARD_URL)
+    # Keep the HTTP route stable but give each installed version a new module URL.
+    integration = await async_get_integration(hass, DOMAIN)
+    version = integration.version
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}" if version else CARD_URL)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:

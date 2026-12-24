@@ -156,7 +156,7 @@ The same view is available in [examples/m60vk2a-panel.yaml](examples/m60vk2a-pan
 
 Chip temperatures and other chip metrics are hourly snapshots by default from version 0.5.4. The per-board **Chip data** timestamp shows the last successful WEB read and stays unchanged between reads. API telemetry continues at its configured frequency. Adjust **Chip data polling interval (seconds)** in the integration WEB options if needed.
 
-After upgrading, restart Home Assistant and hard-refresh the browser so it loads the new card JavaScript. The resource URL stays `/ha-whatsminer/ha-whatsminer-heatmap-card.js`.
+From 0.7.4 the integration automatically appends the installed manifest version to the module URL, e.g. `/ha-whatsminer/ha-whatsminer-heatmap-card.js?v=0.7.4`. Remove legacy manual HeatMap resources, restart Home Assistant after upgrading and reopen the dashboard. A loaded page cannot replace an already registered custom element. The browser console expression `customElements.get("ha-whatsminer-heatmap-card")?.cardVersion` reports the active card version from 0.7.4 onward. An undefined result means the card is absent or older.
 
 ### Manual layout
 
